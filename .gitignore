@@ -1,0 +1,7 @@
+# .NET build outputs
+bin/
+obj/
+
+# Local Visual Studio state
+.vs/
+*.csproj.user
