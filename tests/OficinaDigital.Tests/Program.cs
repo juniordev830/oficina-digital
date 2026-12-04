@@ -42,6 +42,12 @@ void Lanca<T>(Action acao) where T : Exception
     throw new Exception($"Esperada exceção {typeof(T).Name}.");
 }
 
+void SomenteLeitura<T>(IReadOnlyList<T> valores)
+{
+    Verdadeiro(valores is not T[]);
+    Verdadeiro(valores is not IList<T> lista || lista.IsReadOnly);
+}
+
 var hoje = new DateOnly(2026, 11, 8);
 var agora = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
 
@@ -318,6 +324,30 @@ Testar("orçamento aprovado fica imutável", () =>
     Lanca<InvalidOperationException>(() => s.Decidir(o.Id, false, hoje));
 });
 
+Testar("orçamentos preservam itens, totais e históricos de cada revisão", () =>
+{
+    var s = new OrcamentosService();
+    var inicial = s.Criar(1, hoje.AddDays(2), hoje, agora);
+    var peca = s.AdicionarItem(inicial.Id, TipoItem.Peca, "Tela", 1, 300m, agora);
+    var dois = s.AdicionarItem(inicial.Id, TipoItem.MaoDeObra, "Reparo", 1, 40m, agora);
+    var revisado = s.RemoverItem(inicial.Id, peca.Itens[0].Id, agora);
+    s.Enviar(inicial.Id, hoje, agora);
+    s.Decidir(inicial.Id, true, hoje, agora: agora);
+    var final = s.Listar(1).Single();
+
+    SomenteLeitura(inicial.Itens);
+    SomenteLeitura(inicial.Historico);
+    SomenteLeitura(dois.Itens);
+    SomenteLeitura(revisado.Itens);
+    SomenteLeitura(final.Itens);
+    SomenteLeitura(final.Historico);
+    Igual(1, inicial.Historico.Count);
+    Igual(0, inicial.Itens.Count);
+    Igual(340m, dois.Calcular().Total);
+    Igual(40m, s.TotalAprovado());
+    Igual("Aprovado", final.Historico[^1].Acao);
+});
+
 Testar("orçamento recusado permite nova proposta", () =>
 {
     var s = new OrcamentosService();
@@ -407,6 +437,25 @@ Testar("gestão registra notas com autor", () =>
     Igual(1, r.Notas.Count);
     Igual("Peça solicitada", r.Notas[0].Texto);
     Igual(agora, r.Notas[0].Quando);
+});
+
+Testar("gestão mantém notas e histórico como retratos somente leitura", () =>
+{
+    var g = Preparar();
+    var o = g.Abrir(1, 1, "Problema", agora: agora);
+    var inicial = g.ObterRegistro(o.Id);
+    var nota = g.Anotar(o.Id, "Técnico", "Peça solicitada", agora);
+    var atualizado = g.Anotar(o.Id, "Técnico", "Peça chegou", agora.AddHours(1));
+
+    SomenteLeitura(inicial.Historico);
+    SomenteLeitura(atualizado.Notas);
+    SomenteLeitura(atualizado.Historico);
+    Igual(1, inicial.Historico.Count);
+    Igual(1, nota.Notas.Count);
+    Igual(2, nota.Historico.Count);
+    Igual(2, atualizado.Notas.Count);
+    Igual("Peça solicitada", atualizado.Notas[0].Texto);
+    Igual("Peça chegou", atualizado.Notas[1].Texto);
 });
 
 Testar("gestão valida notas e técnico", () =>

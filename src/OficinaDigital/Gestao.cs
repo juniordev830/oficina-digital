@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace OficinaDigital;
@@ -63,8 +64,8 @@ public sealed class GestaoOficina
                 $"{equipamento.Marca} {equipamento.Modelo}", texto);
             _registros.Add(ordem.Id, new RegistroOrdem(
                 ordem.Id, clienteId, equipamentoId, prioridade, null, instante, prazo,
-                Array.Empty<NotaOrdem>(),
-                new[] { new MovimentoOrdem(instante, "Aberta", null) }));
+                ImmutableList<NotaOrdem>.Empty,
+                ImmutableList.Create(new MovimentoOrdem(instante, "Aberta", null))));
             return ordem;
         }
     }
@@ -94,8 +95,8 @@ public sealed class GestaoOficina
         var novo = atualizar(anterior);
         novo = novo with
         {
-            Historico = anterior.Historico.Append(
-                new MovimentoOrdem(instante, evento, detalhe)).ToArray()
+            Historico = anterior.Historico.ToImmutableList().Add(
+                new MovimentoOrdem(instante, evento, detalhe))
         };
         _registros[anterior.OrdemId] = novo;
         return novo;
@@ -157,7 +158,7 @@ public sealed class GestaoOficina
             return AtualizarRegistro(registro, "NotaAdicionada", nome, instante,
                 r => r with
                 {
-                    Notas = r.Notas.Append(new NotaOrdem(instante, nome, nota)).ToArray()
+                    Notas = r.Notas.ToImmutableList().Add(new NotaOrdem(instante, nome, nota))
                 });
         }
     }
