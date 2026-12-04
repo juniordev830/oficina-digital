@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace OficinaDigital;
 
 public enum EstadoOrcamento
@@ -96,8 +98,9 @@ public sealed class OrcamentosService
                 o.Estado is not (EstadoOrcamento.Recusado or EstadoOrcamento.Expirado)))
                 throw new InvalidOperationException("Já existe orçamento ativo para esta ordem.");
             var registro = new Orcamento(_proximoId++, ordemId, EstadoOrcamento.Rascunho,
-                Array.Empty<ItemOrcamento>(), 0m, 0m, validoAte,
-                new[] { new EventoOrcamento(agora ?? DateTimeOffset.UtcNow, "Criado", null) });
+                ImmutableList<ItemOrcamento>.Empty, 0m, 0m, validoAte,
+                ImmutableList.Create(new EventoOrcamento(
+                    agora ?? DateTimeOffset.UtcNow, "Criado", null)));
             _orcamentos.Add(registro.Id, registro);
             return registro;
         }
@@ -123,8 +126,8 @@ public sealed class OrcamentosService
     private Orcamento Registrar(Orcamento anterior, Orcamento atualizado,
         string acao, DateTimeOffset? agora, string? observacao = null)
     {
-        var historico = anterior.Historico.Append(new EventoOrcamento(
-            agora ?? DateTimeOffset.UtcNow, acao, observacao)).ToArray();
+        var historico = anterior.Historico.ToImmutableList().Add(new EventoOrcamento(
+            agora ?? DateTimeOffset.UtcNow, acao, observacao));
         var final = atualizado with { Historico = historico };
         _orcamentos[anterior.Id] = final;
         return final;
@@ -139,7 +142,7 @@ public sealed class OrcamentosService
             ExigirRascunho(atual);
             var item = ItemOrcamento.Criar(_proximoItemId, tipo, descricao, quantidade, valorUnitario);
             _proximoItemId++;
-            return Registrar(atual, atual with { Itens = atual.Itens.Append(item).ToArray() },
+            return Registrar(atual, atual with { Itens = atual.Itens.ToImmutableList().Add(item) },
                 "ItemAdicionado", agora, item.Descricao);
         }
     }
@@ -154,7 +157,7 @@ public sealed class OrcamentosService
                 throw new KeyNotFoundException($"Item {itemId} não encontrado.");
             return Registrar(atual, atual with
             {
-                Itens = atual.Itens.Where(i => i.Id != itemId).ToArray()
+                Itens = atual.Itens.ToImmutableList().RemoveAll(i => i.Id == itemId)
             }, "ItemRemovido", agora, itemId.ToString());
         }
     }
