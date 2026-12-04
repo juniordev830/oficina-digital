@@ -63,6 +63,38 @@ Testar("fluxo original preservado", () =>
     Lanca<InvalidOperationException>(() => s.AtualizarStatus(o.Id, StatusOrdem.Aberta));
 });
 
+Testar("índice preserva a ordem da lista e ignora IDs não cadastrados", () =>
+{
+    var service = new OficinaService();
+    var primeira = service.AbrirOrdem("Ana", "Notebook", "Trocar tela");
+    Lanca<ArgumentException>(() => service.AbrirOrdem("", "Notebook", "Erro"));
+    var ultima = service.AbrirOrdem("Rui", "Desktop", "Trocar fonte");
+
+    Igual(3, ultima.Id);
+    service.AtualizarStatus(ultima.Id, StatusOrdem.EmExecucao);
+    Lanca<KeyNotFoundException>(() => service.AtualizarStatus(2, StatusOrdem.EmExecucao));
+    var lista = service.Listar();
+    Igual(2, lista.Count);
+    Igual(primeira, lista[0]);
+    Igual(ultima.Id, lista[1].Id);
+    Igual(StatusOrdem.EmExecucao, lista[1].Status);
+});
+
+Testar("consulta da gestão devolve a ordem atualizada pelo seu ID", () =>
+{
+    var gestao = new GestaoOficina();
+    var cliente = gestao.Cadastro.CadastrarCliente("Exemplo", "exemplo@example.com");
+    var equipamento = gestao.Cadastro.CadastrarEquipamento(
+        cliente.Id, "Desktop", "Marca", "Modelo", "OF-INDEX-1");
+    var primeira = gestao.Abrir(cliente.Id, equipamento.Id, "Trocar fonte");
+    var outra = gestao.Abrir(cliente.Id, equipamento.Id, "Trocar cabo");
+    var atualizada = gestao.Avancar(outra.Id, StatusOrdem.EmExecucao);
+
+    Igual(primeira, gestao.ObterOrdem(primeira.Id));
+    Igual(atualizada, gestao.ObterOrdem(outra.Id));
+    Lanca<KeyNotFoundException>(() => gestao.ObterOrdem(0));
+});
+
 Testar("ordem original rejeita campos vazios", () =>
 {
     Lanca<ArgumentException>(() => OrdemServico.Abrir(1, "", "PC", "Problema"));
