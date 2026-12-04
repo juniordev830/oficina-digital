@@ -1,30 +1,35 @@
 # Roteiro de manutenção — Oficina Digital
 
-## O que o código faz
+## O que roda hoje
 
-Núcleo C#/.NET 8 em memória para ordens de serviço e estados; ainda não oferece orçamento nem interface web.
+Biblioteca C#/.NET 8 em memória para cadastro de clientes e equipamentos, ordens de serviço, orçamentos e exportação de relatório CSV. Não há servidor, tela, banco ou arquivo de dados para configurar. Ao reiniciar o processo, os registros são perdidos. O CSV não permite restaurá-los.
 
-## Arquivos de referência
+## Por onde começar
 
-`src/OficinaDigital/Domain.cs`, `src/OficinaDigital/OficinaDigital.csproj` e `tests/OficinaDigital.Tests/Program.cs`.
+| Se a mudança é sobre… | Comece por… |
+| --- | --- |
+| Dados de clientes, equipamentos ou garantias | [Cadastro.cs](../src/OficinaDigital/Cadastro.cs) |
+| Estados e transições básicas da ordem | [Domain.cs](../src/OficinaDigital/Domain.cs) |
+| Acompanhamento, prazos, notas, relatórios e integração com orçamentos | [Gestao.cs](../src/OficinaDigital/Gestao.cs) |
+| Itens, valores, validade e aprovação de propostas | [Orcamentos.cs](../src/OficinaDigital/Orcamentos.cs) |
+| Casos executados pelo GitHub Actions | [Program.cs de testes](../tests/OficinaDigital.Tests/Program.cs) |
 
-## Executar verificações
+## Validar uma mudança
 
-`dotnet build src/OficinaDigital/OficinaDigital.csproj`; `dotnet run --project tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj`.
+Da raiz do repositório, com o SDK .NET 8 instalado:
 
-Use ambiente local e dados fictícios. O CI complementa, mas não substitui a inspeção do comportamento e das entradas de fronteira.
+```sh
+dotnet build src/OficinaDigital/OficinaDigital.csproj --configuration Release
+dotnet run --project tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj --configuration Release
+```
 
-## Testes que não podem regredir
+O segundo comando executa os cenários do projeto de testes e termina com código diferente de zero se algum falhar. Use estes mesmos comandos de [CI](../.github/workflows/ci.yml) para validar antes de abrir um PR. Não é necessário iniciar um serviço externo.
 
-Testar passagem de status inválida, descrição vazia, ordem inexistente e preservação de registros diante de erro.
+## Regressões que vale conferir
 
-## Próxima melhoria útil
+- Ordens: equipamento do cliente certo, transições permitidas e atrasos contados apenas em ordens não encerradas.
+- Orçamentos: validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
+- Históricos: uma edição não altera as notas ou os itens já retornados em uma revisão anterior.
+- Exportação: o relatório mantém o cabeçalho e escapa aspas e delimitadores.
 
-Concluir cadastro de clientes/equipamentos e orçamento com testes de domínio antes de criar UI e banco de dados.
-
-### Antes de abrir PR
-
-- [ ] Teste ou exemplo reproduzível para a alteração.
-- [ ] README atualizado se o comando ou escopo mudou.
-- [ ] Dados privados e segredos fora do controle de versão.
-- [ ] Revisão em branch, sem merge automático.
+Use somente clientes, equipamentos e valores fictícios. Para conhecer o fluxo completo, veja o [exemplo no README](../README.md#exemplo-de-uso).
