@@ -73,8 +73,7 @@ public sealed class GestaoOficina
     public OrdemServico ObterOrdem(int id)
     {
         lock (_gate)
-            return _ordens.Listar().FirstOrDefault(o => o.Id == id)
-                ?? throw new KeyNotFoundException($"Ordem {id} não encontrada.");
+            return _ordens.Obter(id);
     }
 
     public RegistroOrdem ObterRegistro(int id)
