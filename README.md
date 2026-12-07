@@ -59,6 +59,10 @@ somente leitura, sem alterar as ordens.
 
 Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
 
+Para corrigir um item de rascunho, use `OrcamentosService.AlterarItem`.
+O ID e a posição do item ficam intactos, e o histórico registra a alteração
+sem duplicá-la ao reenviar os mesmos dados. Veja os [critérios de edição](docs/specs/corrigir-item-do-rascunho.md).
+
 ## Limitações conhecidas
 
 Esta implementação é **em memória**: ao encerrar o processo, os dados são perdidos. Não possui API HTTP, autenticação, banco de dados, interface gráfica ou emissão de documentos fiscais. O CSV é uma exportação de relatório, **não** um backup restaurável. O validador de email cobre formato básico, não verifica a existência do domínio. O serviço não é um substituto para um ERP de produção.
