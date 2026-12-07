@@ -217,6 +217,35 @@ public sealed class GestaoOficina
         }
     }
 
+    /// <summary>Lista ordens prontas, em execução e abertas, nessa ordem.</summary>
+    public IReadOnlyList<OrdemServico> ListarPendentes()
+    {
+        var ordens = _ordens.Listar();
+        return Array.AsReadOnly(ordens
+            .Where(o => o.Status is StatusOrdem.Pronta or StatusOrdem.EmExecucao or StatusOrdem.Aberta)
+            .OrderBy(o => o.Status switch
+            {
+                StatusOrdem.Pronta => 0,
+                StatusOrdem.EmExecucao => 1,
+                _ => 2
+            })
+            .ThenBy(o => o.Id)
+            .ToArray());
+    }
+
+    /// <summary>Busca uma parte do nome do equipamento, incluindo ordens encerradas.</summary>
+    public IReadOnlyList<OrdemServico> BuscarPorEquipamento(string termo)
+    {
+        if (string.IsNullOrWhiteSpace(termo))
+            throw new ArgumentException("Termo de busca obrigatório.", nameof(termo));
+        var texto = termo.Trim();
+        var ordens = _ordens.Listar();
+        return Array.AsReadOnly(ordens
+            .Where(o => o.Equipamento.Contains(texto, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(o => o.Id)
+            .ToArray());
+    }
+
     public IReadOnlyList<OrdemServico> Atrasadas(DateTimeOffset agora)
     {
         lock (_gate)
