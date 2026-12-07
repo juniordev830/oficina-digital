@@ -147,6 +147,25 @@ public sealed class OrcamentosService
         }
     }
 
+    /// <summary>Corrige um item de rascunho sem recriá-lo.</summary>
+    public Orcamento AlterarItem(int orcamentoId, int itemId, TipoItem tipo,
+        string descricao, decimal quantidade, decimal valorUnitario, DateTimeOffset? agora = null)
+    {
+        lock (_gate)
+        {
+            var atual = ObterInterno(orcamentoId);
+            ExigirRascunho(atual);
+            var itens = atual.Itens.ToImmutableList();
+            var indice = itens.FindIndex(i => i.Id == itemId);
+            if (indice < 0)
+                throw new KeyNotFoundException($"Item {itemId} não encontrado.");
+            var corrigido = ItemOrcamento.Criar(itemId, tipo, descricao, quantidade, valorUnitario);
+            if (corrigido == itens[indice]) return atual;
+            return Registrar(atual, atual with { Itens = itens.SetItem(indice, corrigido) },
+                "ItemAlterado", agora, itemId.ToString());
+        }
+    }
+
     public Orcamento RemoverItem(int orcamentoId, int itemId, DateTimeOffset? agora = null)
     {
         lock (_gate)

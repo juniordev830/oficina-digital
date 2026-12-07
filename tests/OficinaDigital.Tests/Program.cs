@@ -352,6 +352,47 @@ Testar("item removido altera total e histórico", () =>
     Lanca<KeyNotFoundException>(() => s.RemoverItem(o.Id, 999));
 });
 
+Testar("corrigir item de rascunho preserva ID, posição e revisão anterior", () =>
+{
+    var g = Preparar();
+    var ordem = g.Abrir(1, 1, "Diagnóstico fictício", agora: agora);
+    var s = g.Orcamentos;
+    var o = g.CriarOrcamento(ordem.Id, hoje.AddDays(2), hoje, agora);
+    var primeiro = s.AdicionarItem(o.Id, TipoItem.Peca, "Peça de teste", 1, 25m, agora);
+    var antes = s.AdicionarItem(o.Id, TipoItem.MaoDeObra, "Serviço de teste", 1, 20m, agora);
+    var itemId = primeiro.Itens[0].Id;
+
+    var depois = s.AlterarItem(o.Id, itemId, TipoItem.Peca, " Peça corrigida ", 2, 30m, agora);
+    Igual(itemId, depois.Itens[0].Id);
+    Igual(antes.Itens[1], depois.Itens[1]);
+    Igual("Peça corrigida", depois.Itens[0].Descricao);
+    Igual(45m, antes.Calcular().Total);
+    Igual(80m, depois.Calcular().Total);
+    Igual(antes.Historico.Count + 1, depois.Historico.Count);
+    Igual("ItemAlterado", depois.Historico[^1].Acao);
+    Igual(itemId.ToString(), depois.Historico[^1].Observacao);
+    SomenteLeitura(depois.Itens);
+    Igual(depois, s.AlterarItem(o.Id, itemId, TipoItem.Peca, "Peça corrigida", 2, 30m));
+
+    s.Enviar(o.Id, hoje, agora);
+    s.Decidir(o.Id, true, hoje, agora: agora);
+    Igual(80m, s.TotalAprovado());
+    Lanca<InvalidOperationException>(() =>
+        s.AlterarItem(o.Id, itemId, TipoItem.Peca, "Outra peça", 1, 10m));
+});
+
+Testar("edições inválidas no rascunho não alteram o histórico nem os itens", () =>
+{
+    var s = new OrcamentosService();
+    var o = s.Criar(1, hoje.AddDays(1), hoje, agora);
+    var antes = s.AdicionarItem(o.Id, TipoItem.Peca, "Peça fictícia", 1, 25m, agora);
+    var item = antes.Itens.Single();
+    Lanca<KeyNotFoundException>(() => s.AlterarItem(o.Id, 999, TipoItem.Peca, "Peça", 1, 10m));
+    Lanca<ArgumentOutOfRangeException>(() => s.AlterarItem(o.Id, item.Id, item.Tipo, item.Descricao, 0, 10m));
+    Lanca<ArgumentException>(() => s.AlterarItem(o.Id, item.Id, item.Tipo, "", 1, 10m));
+    Igual(antes, s.Obter(o.Id));
+});
+
 Testar("orçamento sem itens não pode ser enviado", () =>
 {
     var s = new OrcamentosService();
