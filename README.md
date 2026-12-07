@@ -12,6 +12,7 @@ Núcleo de gestão de assistência técnica em **.NET 8 / C#**, sem dependência
 - **Operação:** técnico responsável, prioridade, notas de acompanhamento, prazos e atrasos.
 - **Orçamentos:** peças, mão de obra, quantidades, descontos, impostos, envio, aprovação, recusa, expiração e histórico.
 - **Indicadores:** totais por estado, atrasos e valor de orçamentos aprovados.
+- **Ordens em memória:** aberturas e mudanças de status em uma mesma instância são sincronizadas. A listagem é um retrato somente leitura; solicite outra lista para ver mudanças posteriores.
 - **Exportação CSV:** relatório de ordens com escape de campos e mitigação de injeção de fórmulas.
 
 ## Executar
