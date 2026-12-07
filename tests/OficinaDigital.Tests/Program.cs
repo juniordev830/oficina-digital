@@ -586,6 +586,50 @@ Testar("gestão filtra status, prioridade e técnico", () =>
     Igual(2, g.Buscar(clienteId: 1).Count);
 });
 
+Testar("fila prioriza ordens prontas, em execução e depois abertas", () =>
+{
+    var g = Preparar();
+    var aberta = g.Abrir(1, 1, "Aberta");
+    var emExecucao = g.Abrir(1, 1, "Em execução");
+    var prontaA = g.Abrir(1, 1, "Pronta A");
+    var prontaB = g.Abrir(1, 1, "Pronta B");
+    var entregue = g.Abrir(1, 1, "Entregue");
+    var cancelada = g.Abrir(1, 1, "Cancelada");
+    foreach (var id in new[] { emExecucao.Id, prontaA.Id, prontaB.Id, entregue.Id })
+        g.Avancar(id, StatusOrdem.EmExecucao);
+    foreach (var id in new[] { prontaA.Id, prontaB.Id, entregue.Id })
+        g.Avancar(id, StatusOrdem.Pronta);
+    g.Avancar(entregue.Id, StatusOrdem.Entregue);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada);
+
+    var fila = g.ListarPendentes();
+    Verdadeiro(fila.Select(o => o.Id).SequenceEqual(
+        new[] { prontaA.Id, prontaB.Id, emExecucao.Id, aberta.Id }));
+    SomenteLeitura(fila);
+    g.Avancar(prontaA.Id, StatusOrdem.Entregue);
+    Igual(StatusOrdem.Pronta, fila[0].Status);
+    Igual(3, g.ListarPendentes().Count);
+});
+
+Testar("busca parcial por equipamento inclui ordens encerradas e preserva o retrato", () =>
+{
+    var g = Preparar();
+    var outro = g.Cadastro.CadastrarEquipamento(1, "PC", "Dell", "OptiPlex");
+    var primeira = g.Abrir(1, 1, "Ordem anterior");
+    g.Avancar(primeira.Id, StatusOrdem.Cancelada);
+    var segunda = g.Abrir(1, 1, "Ordem nova");
+    g.Abrir(1, outro.Id, "Ordem de outro modelo");
+
+    var resultado = g.BuscarPorEquipamento("  laTItu  ");
+    Verdadeiro(resultado.Select(o => o.Id).SequenceEqual(new[] { primeira.Id, segunda.Id }));
+    Igual(StatusOrdem.Cancelada, resultado[0].Status);
+    SomenteLeitura(resultado);
+    g.Abrir(1, 1, "Outra ordem do mesmo equipamento");
+    Igual(2, resultado.Count);
+    Igual(0, g.BuscarPorEquipamento("inexistente").Count);
+    Lanca<ArgumentException>(() => g.BuscarPorEquipamento("  "));
+});
+
 Testar("gestão resume estados e valores", () =>
 {
     var g = Preparar();

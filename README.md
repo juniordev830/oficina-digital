@@ -49,6 +49,12 @@ gestao.Avancar(ordem.Id, StatusOrdem.Entregue);
 Console.WriteLine(gestao.ExportarCsv());
 ```
 
+Para organizar a retirada e a execução, `gestao.ListarPendentes()` lista primeiro as ordens prontas,
+depois as em execução e por fim as abertas, ordenadas por ID dentro de cada estado.
+`gestao.BuscarPorEquipamento("Latitude")` busca parte do nome do equipamento sem diferenciar
+maiúsculas de minúsculas, incluindo ordens encerradas. As duas consultas retornam retratos
+somente leitura, sem alterar as ordens.
+
 ## Regras de negócio
 
 Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
