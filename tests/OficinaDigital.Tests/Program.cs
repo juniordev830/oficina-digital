@@ -80,6 +80,31 @@ Testar("índice preserva a ordem da lista e ignora IDs não cadastrados", () =>
     Igual(StatusOrdem.EmExecucao, lista[1].Status);
 });
 
+Testar("a lista de ordens preserva o estado no momento da consulta", () =>
+{
+    var service = new OficinaService();
+    var primeira = service.AbrirOrdem("Ana", "Notebook", "Trocar tela");
+    var retrato = service.Listar();
+    service.AtualizarStatus(primeira.Id, StatusOrdem.EmExecucao);
+    service.AbrirOrdem("Rui", "Desktop", "Trocar fonte");
+    SomenteLeitura(retrato);
+    Igual(1, retrato.Count);
+    Igual(StatusOrdem.Aberta, retrato[0].Status);
+    Igual(2, service.Listar().Count);
+});
+
+Testar("aberturas simultâneas preservam IDs e índice das ordens", () =>
+{
+    var service = new OficinaService();
+    Parallel.For(0, 200, i => service.AbrirOrdem($"Pessoa {i}", "Desktop", "Diagnóstico"));
+    var lista = service.Listar();
+    Igual(200, lista.Count);
+    Igual(200, lista.Select(o => o.Id).Distinct().Count());
+    Parallel.ForEach(lista, ordem =>
+        Igual(ordem.Cliente, service.AtualizarStatus(ordem.Id, StatusOrdem.EmExecucao).Cliente));
+    Verdadeiro(service.Listar().All(o => o.Status == StatusOrdem.EmExecucao));
+});
+
 Testar("consulta da gestão devolve a ordem atualizada pelo seu ID", () =>
 {
     var gestao = new GestaoOficina();
