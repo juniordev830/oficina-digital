@@ -8,7 +8,8 @@ public enum EstadoOrcamento
     Enviado,
     Aprovado,
     Recusado,
-    Expirado
+    Expirado,
+    Retirado
 }
 
 public enum TipoItem
@@ -95,7 +96,7 @@ public sealed class OrcamentosService
         lock (_gate)
         {
             if (_orcamentos.Values.Any(o => o.OrdemId == ordemId &&
-                o.Estado is not (EstadoOrcamento.Recusado or EstadoOrcamento.Expirado)))
+                o.Estado is not (EstadoOrcamento.Recusado or EstadoOrcamento.Expirado or EstadoOrcamento.Retirado)))
                 throw new InvalidOperationException("Já existe orçamento ativo para esta ordem.");
             var registro = new Orcamento(_proximoId++, ordemId, EstadoOrcamento.Rascunho,
                 ImmutableList<ItemOrcamento>.Empty, 0m, 0m, validoAte,
@@ -229,6 +230,22 @@ public sealed class OrcamentosService
             return Registrar(atual, atual with { Estado = estado },
                 aprovado ? "Aprovado" : "Recusado", agora,
                 Validation.Optional(observacao, nameof(observacao), 500));
+        }
+    }
+
+    /// <summary>Retira uma proposta enviada ainda válida, sem registrar recusa do cliente.</summary>
+    public Orcamento Retirar(int id, DateOnly hoje, string motivo, DateTimeOffset? agora = null)
+    {
+        lock (_gate)
+        {
+            var atual = ObterInterno(id);
+            if (atual.Estado != EstadoOrcamento.Enviado)
+                throw new InvalidOperationException("Somente uma proposta enviada pode ser retirada.");
+            if (hoje > atual.ValidoAte)
+                throw new InvalidOperationException("Orçamento vencido; use a operação de expiração.");
+            var observacao = Validation.Required(motivo, nameof(motivo), 500);
+            return Registrar(atual, atual with { Estado = EstadoOrcamento.Retirado },
+                "Retirado", agora, observacao);
         }
     }
 
