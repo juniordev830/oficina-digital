@@ -63,6 +63,12 @@ Para corrigir um item de rascunho, use `OrcamentosService.AlterarItem`.
 O ID e a posição do item ficam intactos, e o histórico registra a alteração
 sem duplicá-la ao reenviar os mesmos dados. Veja os [critérios de edição](docs/specs/corrigir-item-do-rascunho.md).
 
+Se precisar corrigir uma proposta já enviada e ainda válida, use
+`OrcamentosService.Retirar(id, hoje, motivo)` antes de criar outra. A
+proposta original fica no histórico como retirada, não como recusada
+pelo cliente. A retirada não equivale a aprovação para iniciar o
+serviço. Veja os [critérios](docs/specs/retirar-orcamento-enviado.md).
+
 ## Limitações conhecidas
 
 Esta implementação é **em memória**: ao encerrar o processo, os dados são perdidos. Não possui API HTTP, autenticação, banco de dados, interface gráfica ou emissão de documentos fiscais. O CSV é uma exportação de relatório, **não** um backup restaurável. O validador de email cobre formato básico, não verifica a existência do domínio. O serviço não é um substituto para um ERP de produção.

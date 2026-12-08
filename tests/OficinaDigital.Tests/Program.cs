@@ -51,6 +51,56 @@ void SomenteLeitura<T>(IReadOnlyList<T> valores)
 var hoje = new DateOnly(2026, 11, 8);
 var agora = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
 
+Testar("retira proposta enviada, preserva revisão e permite nova decisão", () =>
+{
+    var gestao = new GestaoOficina();
+    var cliente = gestao.Cadastro.CadastrarCliente("Cliente Fictício", "cliente@example.test");
+    var equip = gestao.Cadastro.CadastrarEquipamento(cliente.Id, "Teste", "Marca", "Modelo");
+    var ordem = gestao.Abrir(cliente.Id, equip.Id, "Serviço fictício");
+    var proposta = gestao.CriarOrcamento(ordem.Id, hoje, hoje);
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(proposta.Id, hoje, "É rascunho"));
+    gestao.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Componente A", 2m, 40m);
+    var enviada = gestao.Orcamentos.Enviar(proposta.Id, hoje);
+    Lanca<ArgumentException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje, " ", agora));
+    Lanca<ArgumentException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje, new string('x', 501), agora));
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje.AddDays(1), "Correção", agora));
+    Igual(enviada, gestao.Orcamentos.Obter(enviada.Id));
+
+    var retirada = gestao.Orcamentos.Retirar(enviada.Id, hoje, " Corrigir proposta ", agora);
+    Igual(EstadoOrcamento.Retirado, retirada.Estado);
+    Igual(enviada.Id, retirada.Id);
+    Igual(enviada.Itens[0], retirada.Itens[0]);
+    Igual(enviada.Calcular(), retirada.Calcular());
+    Igual(enviada.ValidoAte, retirada.ValidoAte);
+    Verdadeiro(enviada.Historico.SequenceEqual(retirada.Historico.SkipLast(1)));
+    Igual("Retirado", retirada.Historico[^1].Acao);
+    Igual("Corrigir proposta", retirada.Historico[^1].Observacao);
+    Igual<DateTimeOffset>(agora, retirada.Historico[^1].Quando);
+    Igual(EstadoOrcamento.Enviado, enviada.Estado);
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(retirada.Id, hoje, "Repetição"));
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Decidir(retirada.Id, true, hoje));
+    Lanca<InvalidOperationException>(() => gestao.Avancar(ordem.Id, StatusOrdem.EmExecucao));
+
+    var substituta = gestao.CriarOrcamento(ordem.Id, hoje.AddDays(2), hoje);
+    Verdadeiro(substituta.Id != retirada.Id);
+    gestao.Orcamentos.AdicionarItem(substituta.Id, TipoItem.Peca, "Componente B", 1m, 60m);
+    gestao.Orcamentos.Enviar(substituta.Id, hoje);
+    var recusada = gestao.Orcamentos.Decidir(substituta.Id, false, hoje);
+    Igual(EstadoOrcamento.Recusado, recusada.Estado);
+    Igual("Recusado", recusada.Historico[^1].Acao);
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(recusada.Id, hoje, "Já recusada"));
+    Igual(recusada, gestao.Orcamentos.Obter(recusada.Id));
+    Igual(retirada, gestao.Orcamentos.Obter(retirada.Id));
+
+    var ultima = gestao.CriarOrcamento(ordem.Id, hoje.AddDays(3), hoje);
+    gestao.Orcamentos.AdicionarItem(ultima.Id, TipoItem.Peca, "Componente C", 1m, 70m);
+    gestao.Orcamentos.Enviar(ultima.Id, hoje);
+    var aprovada = gestao.Orcamentos.Decidir(ultima.Id, true, hoje);
+    Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(aprovada.Id, hoje, "Não retirar"));
+    Igual(aprovada, gestao.Orcamentos.Obter(aprovada.Id));
+    Igual(StatusOrdem.EmExecucao, gestao.Avancar(ordem.Id, StatusOrdem.EmExecucao).Status);
+});
+
 Testar("fluxo original preservado", () =>
 {
     var s = new OficinaService();
