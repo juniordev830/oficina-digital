@@ -255,6 +255,22 @@ public sealed class GestaoOficina
                 .OrderBy(o => _registros[o.Id].Prazo).ToArray();
     }
 
+    /// <summary>Lista ordens não encerradas com prazo no intervalo inclusivo.</summary>
+    public IReadOnlyList<OrdemServico> ProximosVencimentos(DateTimeOffset inicio, DateTimeOffset fim)
+    {
+        if (fim < inicio)
+            throw new ArgumentException("Fim anterior ao início do intervalo.", nameof(fim));
+        lock (_gate)
+        {
+            return Array.AsReadOnly(_ordens.Listar()
+                .Where(o => o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                    && _registros[o.Id].Prazo is { } prazo && prazo >= inicio && prazo <= fim)
+                .OrderBy(o => _registros[o.Id].Prazo)
+                .ThenBy(o => o.Id)
+                .ToArray());
+        }
+    }
+
     public ResumoOficina Resumo(DateTimeOffset agora)
     {
         lock (_gate)

@@ -654,6 +654,45 @@ Testar("gestão encontra ordens atrasadas", () =>
     Igual(a.Id, g.Atrasadas(agora.AddDays(2))[0].Id);
 });
 
+Testar("gestão lista próximos vencimentos por prazo e ID, com limites inclusivos", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("Cliente Fictício", "cliente@example.test");
+    var equip = g.Cadastro.CadastrarEquipamento(cliente.Id, "Teste", "Marca", "Modelo");
+    OrdemServico Abrir(DateTimeOffset? prazo) =>
+        g.Abrir(cliente.Id, equip.Id, "Serviço fictício", prazo: prazo, agora: agora);
+    var inicio = agora.AddDays(1);
+    var fim = inicio.AddDays(2);
+    var ultimo = Abrir(fim);
+    var primeiro = Abrir(inicio.ToOffset(TimeSpan.FromHours(-3)));
+    var empate = Abrir(inicio);
+    var emExecucao = Abrir(inicio.AddHours(2));
+    g.Avancar(emExecucao.Id, StatusOrdem.EmExecucao);
+    var pronta = Abrir(fim.AddHours(-1));
+    g.Avancar(pronta.Id, StatusOrdem.EmExecucao);
+    g.Avancar(pronta.Id, StatusOrdem.Pronta);
+    var entregue = Abrir(inicio);
+    g.Avancar(entregue.Id, StatusOrdem.EmExecucao);
+    g.Avancar(entregue.Id, StatusOrdem.Pronta);
+    g.Avancar(entregue.Id, StatusOrdem.Entregue);
+    var cancelada = Abrir(fim);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada);
+    Abrir(inicio.AddTicks(-1));
+    Abrir(fim.AddTicks(1));
+    Abrir(null);
+
+    var lista = g.ProximosVencimentos(inicio, fim);
+    SomenteLeitura(lista);
+    Verdadeiro(lista.Select(o => o.Id).SequenceEqual(
+        new[] { primeiro.Id, empate.Id, emExecucao.Id, pronta.Id, ultimo.Id }));
+    Igual(2, g.ProximosVencimentos(inicio, inicio).Count);
+    Igual(0, g.ProximosVencimentos(fim.AddDays(1), fim.AddDays(2)).Count);
+    Lanca<ArgumentException>(() => g.ProximosVencimentos(fim, inicio));
+    g.Avancar(primeiro.Id, StatusOrdem.Cancelada);
+    Igual(StatusOrdem.Aberta, lista[0].Status);
+    Igual(4, g.ProximosVencimentos(inicio, fim).Count);
+});
+
 Testar("ordem entregue deixa de estar atrasada", () =>
 {
     var g = Preparar();
