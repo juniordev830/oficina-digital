@@ -55,6 +55,12 @@ depois as em execução e por fim as abertas, ordenadas por ID dentro de cada es
 maiúsculas de minúsculas, incluindo ordens encerradas. As duas consultas retornam retratos
 somente leitura, sem alterar as ordens.
 
+Para planejar a próxima semana, use `gestao.ProximosVencimentos(inicio, fim)`:
+a consulta lista apenas ordens abertas, em execução ou prontas que têm prazo
+dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
+ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
+`gestao.Atrasadas(agora)`.
+
 ## Regras de negócio
 
 Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
