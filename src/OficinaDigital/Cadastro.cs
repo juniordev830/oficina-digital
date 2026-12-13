@@ -215,9 +215,9 @@ public sealed class CadastroOficina
     public IReadOnlyList<Equipamento> GarantiasVencendo(DateOnly hoje, int dias)
     {
         if (dias < 0 || dias > 3650) throw new ArgumentOutOfRangeException(nameof(dias));
-        var limite = hoje.AddDays(dias);
+        var limite = hoje.DayNumber + dias;
         lock (_gate)
             return _equipamentos.Values.Where(e => e.GarantiaAte is { } fim &&
-                fim >= hoje && fim <= limite).OrderBy(e => e.GarantiaAte).ToArray();
+                fim >= hoje && fim.DayNumber <= limite).OrderBy(e => e.GarantiaAte).ToArray();
     }
 }

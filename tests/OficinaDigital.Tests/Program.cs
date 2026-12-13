@@ -304,6 +304,23 @@ Testar("cliente com equipamento não pode ser excluído", () =>
     Igual(0, s.ListarClientes().Count);
 });
 
+Testar("garantias vencendo aceitam intervalo além da maior data representável", () =>
+{
+    var s = new CadastroOficina();
+    var c = s.CadastrarCliente("Cliente Fictício", "cliente@example.test");
+    var fim = DateOnly.MaxValue;
+    var inicial = s.CadastrarEquipamento(c.Id, "PC", "Marca", "A", garantiaAte: fim.AddDays(-1));
+    var final = s.CadastrarEquipamento(c.Id, "PC", "Marca", "B", garantiaAte: fim);
+    s.CadastrarEquipamento(c.Id, "PC", "Marca", "C", garantiaAte: fim.AddDays(-2));
+    s.CadastrarEquipamento(c.Id, "PC", "Marca", "D");
+
+    Verdadeiro(s.GarantiasVencendo(fim.AddDays(-1), 7).Select(e => e.Id)
+        .SequenceEqual(new[] { inicial.Id, final.Id }));
+    Igual(inicial.Id, s.GarantiasVencendo(fim.AddDays(-1), 0).Single().Id);
+    Igual(final.Id, s.GarantiasVencendo(fim, 3650).Single().Id);
+    Lanca<ArgumentOutOfRangeException>(() => s.GarantiasVencendo(fim, 3651));
+});
+
 Testar("garantias vencendo respeitam intervalo", () =>
 {
     var s = new CadastroOficina();
