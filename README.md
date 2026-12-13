@@ -61,6 +61,11 @@ dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
 ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
 `gestao.Atrasadas(agora)`.
 
+Para exportar apenas as ordens prontas para retirada, use
+`gestao.ExportarCsv(StatusOrdem.Pronta)`. O CSV mantém o cabeçalho e a ordem
+por ID; se nenhum registro corresponder, retorna só o cabeçalho.
+`gestao.ExportarCsv()` continua incluindo todas as ordens.
+
 ## Regras de negócio
 
 Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
