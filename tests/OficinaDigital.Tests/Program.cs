@@ -789,6 +789,29 @@ Testar("CSV exporta dados e cabeçalho", () =>
     Contem(csv, "2026-11-08T12:00:00");
 });
 
+Testar("CSV por estado inclui somente as ordens selecionadas sem alterar a oficina", () =>
+{
+    var g = Preparar();
+    var aberta = g.Abrir(1, 1, "Em fila", agora: agora);
+    var prontaA = g.Abrir(1, 1, "Para retirada A", agora: agora);
+    var prontaB = g.Abrir(1, 1, "Para retirada B", agora: agora);
+    foreach (var id in new[] { prontaA.Id, prontaB.Id })
+    {
+        g.Avancar(id, StatusOrdem.EmExecucao);
+        g.Avancar(id, StatusOrdem.Pronta);
+    }
+
+    var completo = g.ExportarCsv();
+    var linhas = completo.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    var filtrado = g.ExportarCsv(StatusOrdem.Pronta)
+        .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    Verdadeiro(filtrado.SequenceEqual(new[] { linhas[0], linhas[2], linhas[3] }));
+    Igual(linhas[0] + Environment.NewLine, g.ExportarCsv(StatusOrdem.Cancelada));
+    Lanca<ArgumentOutOfRangeException>(() => g.ExportarCsv((StatusOrdem)999));
+    Igual(StatusOrdem.Aberta, g.ObterOrdem(aberta.Id).Status);
+    Igual(completo, g.ExportarCsv());
+});
+
 Testar("CSV protege fórmulas", () =>
 {
     var g = new GestaoOficina();

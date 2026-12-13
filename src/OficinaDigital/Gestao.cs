@@ -296,7 +296,17 @@ public sealed class GestaoOficina
         return "\"" + clean.Replace("\"", "\"\"") + "\"";
     }
 
-    public string ExportarCsv()
+    public string ExportarCsv() => MontarCsv(null);
+
+    /// <summary>Exporta apenas as ordens no estado escolhido, mantendo as colunas do relatório completo.</summary>
+    public string ExportarCsv(StatusOrdem status)
+    {
+        if (!Enum.IsDefined(status))
+            throw new ArgumentOutOfRangeException(nameof(status));
+        return MontarCsv(status);
+    }
+
+    private string MontarCsv(StatusOrdem? status)
     {
         var builder = new StringBuilder();
         builder.AppendLine("id;cliente;equipamento;status;prioridade;tecnico;aberta_em;prazo");
@@ -304,6 +314,8 @@ public sealed class GestaoOficina
         {
             foreach (var ordem in _ordens.Listar().OrderBy(o => o.Id))
             {
+                if (status is not null && ordem.Status != status.Value)
+                    continue;
                 var registro = _registros[ordem.Id];
                 var campos = new[]
                 {
