@@ -55,6 +55,11 @@ depois as em execução e por fim as abertas, ordenadas por ID dentro de cada es
 maiúsculas de minúsculas, incluindo ordens encerradas. As duas consultas retornam retratos
 somente leitura, sem alterar as ordens.
 
+Quando uma ordem ainda ativa ficar sem responsável, use
+`gestao.RemoverTecnico(ordem.Id)`. A ordem mantém seu estado e prazo,
+pode receber outro técnico e registra o responsável anterior no histórico.
+Repetir a remoção em uma ordem ativa já sem técnico não cria outro evento.
+
 Para planejar a próxima semana, use `gestao.ProximosVencimentos(inicio, fim)`:
 a consulta lista apenas ordens abertas, em execução ou prontas que têm prazo
 dentro do intervalo, incluindo os dois limites. A lista é somente leitura e

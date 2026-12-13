@@ -115,6 +115,21 @@ public sealed class GestaoOficina
         }
     }
 
+    /// <summary>Remove o técnico de uma ordem ativa sem mudar seu status.</summary>
+    public RegistroOrdem RemoverTecnico(int ordemId, DateTimeOffset? agora = null)
+    {
+        lock (_gate)
+        {
+            var registro = RegistroInterno(ordemId);
+            if (_ordens.Obter(ordemId).Status is StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                throw new InvalidOperationException("Ordem encerrada.");
+            if (registro.Tecnico is null)
+                return registro;
+            return AtualizarRegistro(registro, "TecnicoRemovido", registro.Tecnico,
+                agora ?? DateTimeOffset.UtcNow, r => r with { Tecnico = null });
+        }
+    }
+
     public RegistroOrdem DefinirPrazo(int ordemId, DateTimeOffset prazo,
         DateTimeOffset? agora = null)
     {
