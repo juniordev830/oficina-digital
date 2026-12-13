@@ -577,6 +577,35 @@ Testar("gestão atribui técnico e prioridade", () =>
     Igual(3, g.ObterRegistro(o.Id).Historico.Count);
 });
 
+Testar("gestão remove a atribuição de técnico sem mudar a ordem", () =>
+{
+    var g = Preparar();
+    var o = g.Abrir(1, 1, "Problema", prazo: agora.AddDays(1), agora: agora);
+    var anterior = g.AtribuirTecnico(o.Id, "Técnica Exemplo", agora);
+    g.Avancar(o.Id, StatusOrdem.EmExecucao, agora);
+    var retirada = g.RemoverTecnico(o.Id, agora.AddHours(1));
+    Igual<string?>(null, retirada.Tecnico);
+    Igual(anterior.Prazo, retirada.Prazo);
+    Igual("Técnica Exemplo", anterior.Tecnico);
+    Igual(new MovimentoOrdem(agora.AddHours(1), "TecnicoRemovido", "Técnica Exemplo"), retirada.Historico[^1]);
+    Igual(StatusOrdem.EmExecucao, g.ObterOrdem(o.Id).Status);
+    Igual(0, g.Buscar(tecnico: "Técnica Exemplo").Count);
+    Igual(retirada, g.RemoverTecnico(o.Id, agora.AddHours(2)));
+    Igual("Outra Técnica", g.AtribuirTecnico(o.Id, "Outra Técnica", agora.AddHours(3)).Tecnico);
+});
+
+Testar("gestão não remove técnico de ordem encerrada ou inexistente", () =>
+{
+    var g = Preparar();
+    var o = g.Abrir(1, 1, "Problema", agora: agora);
+    g.AtribuirTecnico(o.Id, "Técnica Exemplo", agora);
+    g.Avancar(o.Id, StatusOrdem.Cancelada, agora);
+    var antes = g.ObterRegistro(o.Id);
+    Lanca<InvalidOperationException>(() => g.RemoverTecnico(o.Id, agora));
+    Igual(antes, g.ObterRegistro(o.Id));
+    Lanca<KeyNotFoundException>(() => g.RemoverTecnico(99, agora));
+});
+
 Testar("gestão registra notas com autor", () =>
 {
     var g = Preparar();
