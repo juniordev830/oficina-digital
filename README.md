@@ -7,7 +7,7 @@ Núcleo de gestão de assistência técnica em **.NET 8 / C#**, sem dependência
 ## Funcionalidades implementadas
 
 - **Clientes:** cadastro, edição, exclusão condicionada, validação de email, pesquisa e unicidade.
-- **Equipamentos:** vínculo ao cliente, número de série único, filtros e alertas de garantia.
+- **Equipamentos:** vínculo ao cliente, número de série único, filtros e alertas de garantia. A consulta de vencimentos inclui as duas datas do período. Se o período ultrapassar a maior data representável, considera as garantias até essa data.
 - **Ordens de serviço:** abertura, transições válidas, cancelamento, entrega e histórico de eventos.
 - **Operação:** técnico responsável, prioridade, notas de acompanhamento, prazos e atrasos.
 - **Orçamentos:** peças, mão de obra, quantidades, descontos, impostos, envio, aprovação, recusa, expiração e histórico.
