@@ -131,8 +131,8 @@ public sealed class CadastroOficina
                 query = query.Where(c => c.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)
                     || c.Email.Contains(termo, StringComparison.OrdinalIgnoreCase));
             }
-            return query.OrderBy(c => c.Nome, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(c => c.Id).ToArray();
+            return Array.AsReadOnly(query.OrderBy(c => c.Nome, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(c => c.Id).ToArray());
         }
     }
 
@@ -193,7 +193,7 @@ public sealed class CadastroOficina
                     || e.Modelo.Contains(termo, StringComparison.OrdinalIgnoreCase)
                     || (e.NumeroSerie?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false));
             }
-            return query.OrderBy(e => e.Id).ToArray();
+            return Array.AsReadOnly(query.OrderBy(e => e.Id).ToArray());
         }
     }
 
@@ -217,7 +217,7 @@ public sealed class CadastroOficina
         if (dias < 0 || dias > 3650) throw new ArgumentOutOfRangeException(nameof(dias));
         var limite = hoje.DayNumber + dias;
         lock (_gate)
-            return _equipamentos.Values.Where(e => e.GarantiaAte is { } fim &&
-                fim >= hoje && fim.DayNumber <= limite).OrderBy(e => e.GarantiaAte).ToArray();
+            return Array.AsReadOnly(_equipamentos.Values.Where(e => e.GarantiaAte is { } fim &&
+                fim >= hoje && fim.DayNumber <= limite).OrderBy(e => e.GarantiaAte).ToArray());
     }
 }

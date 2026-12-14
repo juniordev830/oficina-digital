@@ -228,7 +228,7 @@ public sealed class GestaoOficina
             if (!string.IsNullOrWhiteSpace(tecnico))
                 query = query.Where(o => string.Equals(_registros[o.Id].Tecnico,
                     tecnico.Trim(), StringComparison.OrdinalIgnoreCase));
-            return query.OrderBy(o => o.Id).ToArray();
+            return Array.AsReadOnly(query.OrderBy(o => o.Id).ToArray());
         }
     }
 
@@ -264,10 +264,10 @@ public sealed class GestaoOficina
     public IReadOnlyList<OrdemServico> Atrasadas(DateTimeOffset agora)
     {
         lock (_gate)
-            return _ordens.Listar().Where(o =>
+            return Array.AsReadOnly(_ordens.Listar().Where(o =>
                 o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
                 && _registros[o.Id].Prazo is { } prazo && prazo < agora)
-                .OrderBy(o => _registros[o.Id].Prazo).ToArray();
+                .OrderBy(o => _registros[o.Id].Prazo).ToArray());
     }
 
     /// <summary>Lista ordens não encerradas com prazo no intervalo inclusivo.</summary>

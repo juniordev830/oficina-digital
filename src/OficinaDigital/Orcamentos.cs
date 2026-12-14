@@ -271,7 +271,7 @@ public sealed class OrcamentosService
             var query = _orcamentos.Values.AsEnumerable();
             if (ordemId is not null) query = query.Where(o => o.OrdemId == ordemId.Value);
             if (estado is not null) query = query.Where(o => o.Estado == estado.Value);
-            return query.OrderBy(o => o.Id).ToArray();
+            return Array.AsReadOnly(query.OrderBy(o => o.Id).ToArray());
         }
     }
 
