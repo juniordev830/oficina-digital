@@ -70,6 +70,11 @@ dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
 ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
 `gestao.Atrasadas(agora)`.
 
+Para identificar trabalhos ainda sem responsável, consulte
+`gestao.ListarSemTecnico()`. O método retorna ordens não encerradas sem
+técnico, por ID, em uma lista somente leitura. Não atribui ninguém nem
+muda o histórico ou o estado das ordens.
+
 Para exportar apenas as ordens prontas para retirada, use
 `gestao.ExportarCsv(StatusOrdem.Pronta)`. O CSV mantém o cabeçalho e a ordem
 por ID; se nenhum registro corresponder, retorna só o cabeçalho.

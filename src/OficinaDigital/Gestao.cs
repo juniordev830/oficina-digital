@@ -257,6 +257,19 @@ public sealed class GestaoOficina
             .ToArray());
     }
 
+    /// <summary>Consulta ordens não encerradas e ainda sem técnico, por ID.</summary>
+    public IReadOnlyList<OrdemServico> ListarSemTecnico()
+    {
+        lock (_gate)
+        {
+            return Array.AsReadOnly(_ordens.Listar()
+                .Where(o => o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                    && _registros[o.Id].Tecnico is null)
+                .OrderBy(o => o.Id)
+                .ToArray());
+        }
+    }
+
     /// <summary>Busca uma parte do nome do equipamento, incluindo ordens encerradas.</summary>
     public IReadOnlyList<OrdemServico> BuscarPorEquipamento(string termo)
     {
