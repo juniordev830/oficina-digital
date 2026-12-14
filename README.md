@@ -55,6 +55,10 @@ depois as em execução e por fim as abertas, ordenadas por ID dentro de cada es
 maiúsculas de minúsculas, incluindo ordens encerradas. As duas consultas retornam retratos
 somente leitura, sem alterar as ordens.
 
+As listagens de clientes, equipamentos, garantias, ordens e orçamentos também
+retornam coleções somente leitura. Para ver mudanças feitas depois da
+consulta, solicite uma nova lista.
+
 Quando uma ordem ainda ativa ficar sem responsável, use
 `gestao.RemoverTecnico(ordem.Id)`. A ordem mantém seu estado e prazo,
 pode receber outro técnico e registra o responsável anterior no histórico.

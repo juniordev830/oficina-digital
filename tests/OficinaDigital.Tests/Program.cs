@@ -51,6 +51,47 @@ void SomenteLeitura<T>(IReadOnlyList<T> valores)
 var hoje = new DateOnly(2026, 11, 8);
 var agora = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
 
+Testar("consultas de clientes, equipamentos, ordens e propostas retornam retratos somente leitura", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("Cliente Fictício", "cliente@example.test");
+    var equipamento = g.Cadastro.CadastrarEquipamento(
+        cliente.Id, "PC", "Marca", "Modelo A", garantiaAte: hoje);
+    var ordem = g.Abrir(cliente.Id, equipamento.Id, "Serviço fictício", agora: agora);
+    g.DefinirPrazo(ordem.Id, agora.AddDays(1), agora);
+    var proposta = g.CriarOrcamento(ordem.Id, hoje.AddDays(2), hoje, agora);
+
+    var clientes = g.Cadastro.ListarClientes("fictício");
+    var equipamentos = g.Cadastro.ListarEquipamentos(cliente.Id);
+    var garantias = g.Cadastro.GarantiasVencendo(hoje, 0);
+    var ordens = g.Buscar(clienteId: cliente.Id, status: StatusOrdem.Aberta);
+    var atrasadas = g.Atrasadas(agora.AddDays(2));
+    var propostas = g.Orcamentos.Listar(ordemId: ordem.Id, estado: EstadoOrcamento.Rascunho);
+
+    SomenteLeitura(clientes);
+    SomenteLeitura(equipamentos);
+    SomenteLeitura(garantias);
+    SomenteLeitura(ordens);
+    SomenteLeitura(atrasadas);
+    SomenteLeitura(propostas);
+
+    Igual(cliente, clientes.Single());
+    Igual(equipamento, equipamentos.Single());
+    Igual(equipamento, garantias.Single());
+    Igual(ordem, ordens.Single());
+    Igual(ordem, atrasadas.Single());
+    Igual(proposta, propostas.Single());
+
+    g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Peça", 1, 10m, agora);
+    g.Orcamentos.Enviar(proposta.Id, hoje, agora);
+    Igual(1, propostas.Count);
+    Igual(EstadoOrcamento.Rascunho, propostas[0].Estado);
+    Igual(0, propostas[0].Itens.Count);
+    var novosRascunhos = g.Orcamentos.Listar(estado: EstadoOrcamento.Rascunho);
+    SomenteLeitura(novosRascunhos);
+    Igual(0, novosRascunhos.Count);
+});
+
 Testar("retira proposta enviada, preserva revisão e permite nova decisão", () =>
 {
     var gestao = new GestaoOficina();
