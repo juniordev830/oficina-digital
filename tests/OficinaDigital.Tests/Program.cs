@@ -948,6 +948,33 @@ Testar("gestão falha em ordem inexistente", () =>
     Lanca<KeyNotFoundException>(() => g.Avancar(99, StatusOrdem.Pronta));
 });
 
+Testar("consulta de ordens sem técnico ignora encerradas e não altera retratos", () =>
+{
+    var g = Preparar();
+    var aberta = g.Abrir(1, 1, "Aberta fictícia", agora: agora);
+    var emExecucao = g.Abrir(1, 1, "Em execução fictícia", agora: agora);
+    var atribuida = g.Abrir(1, 1, "Atribuída fictícia", agora: agora);
+    var cancelada = g.Abrir(1, 1, "Cancelada fictícia", agora: agora);
+    var pronta = g.Abrir(1, 1, "Pronta fictícia", agora: agora);
+    var entregue = g.Abrir(1, 1, "Entregue fictícia", agora: agora);
+    g.Avancar(emExecucao.Id, StatusOrdem.EmExecucao, agora);
+    foreach (var ordem in new[] { pronta, entregue })
+    {
+        g.Avancar(ordem.Id, StatusOrdem.EmExecucao, agora);
+        g.Avancar(ordem.Id, StatusOrdem.Pronta, agora);
+    }
+    g.Avancar(entregue.Id, StatusOrdem.Entregue, agora);
+    g.AtribuirTecnico(atribuida.Id, "Técnico fictício", agora);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada, agora);
+    var retrato = g.ListarSemTecnico();
+    SomenteLeitura(retrato);
+    Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { aberta.Id, emExecucao.Id, pronta.Id }));
+    Igual(1, g.ObterRegistro(aberta.Id).Historico.Count);
+    g.AtribuirTecnico(aberta.Id, "Outra pessoa fictícia", agora);
+    Verdadeiro(g.ListarSemTecnico().Select(o => o.Id).SequenceEqual(new[] { emExecucao.Id, pronta.Id }));
+    Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { aberta.Id, emExecucao.Id, pronta.Id }));
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));
