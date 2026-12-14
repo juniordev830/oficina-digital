@@ -87,10 +87,17 @@ public sealed class GestaoOficina
             ? registro : throw new KeyNotFoundException($"Ordem {id} não encontrada.");
     }
 
+    private static void ValidarDataDoMovimento(RegistroOrdem registro, DateTimeOffset instante)
+    {
+        if (instante < registro.Historico[^1].Quando)
+            throw new ArgumentException("Movimento anterior ao último registro da ordem.", nameof(instante));
+    }
+
     private RegistroOrdem AtualizarRegistro(RegistroOrdem anterior,
         string evento, string? detalhe, DateTimeOffset instante,
         Func<RegistroOrdem, RegistroOrdem> atualizar)
     {
+        ValidarDataDoMovimento(anterior, instante);
         var novo = atualizar(anterior);
         novo = novo with
         {
@@ -191,10 +198,12 @@ public sealed class GestaoOficina
                     o.Estado == EstadoOrcamento.Aprovado))
                     throw new InvalidOperationException("Orçamento exige aprovação.");
             }
+            var instante = agora ?? DateTimeOffset.UtcNow;
+            if (status != atual.Status)
+                ValidarDataDoMovimento(registro, instante);
             var nova = _ordens.AtualizarStatus(ordemId, status);
             if (nova.Status != atual.Status)
-                AtualizarRegistro(registro, "StatusAlterado", status.ToString(),
-                    agora ?? DateTimeOffset.UtcNow, r => r);
+                AtualizarRegistro(registro, "StatusAlterado", status.ToString(), instante, r => r);
             return nova;
         }
     }
