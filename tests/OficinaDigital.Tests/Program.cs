@@ -51,6 +51,28 @@ void SomenteLeitura<T>(IReadOnlyList<T> valores)
 var hoje = new DateOnly(2026, 11, 8);
 var agora = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
 
+Testar("movimentos não podem anteceder o histórico nem alterar uma ordem rejeitada", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("Cliente Fictício", "cliente@example.test");
+    var equipamento = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", "Marca", "Modelo");
+    var ordem = g.Abrir(cliente.Id, equipamento.Id, "Serviço fictício", agora: agora);
+    var aberta = g.ObterRegistro(ordem.Id);
+    Lanca<ArgumentException>(() => g.Anotar(ordem.Id, "Técnico", "Nota", agora.AddSeconds(-1)));
+    Igual(aberta, g.ObterRegistro(ordem.Id));
+
+    var instante = agora.AddMinutes(10);
+    var comTecnico = g.AtribuirTecnico(ordem.Id, "Técnico", instante);
+    Lanca<ArgumentException>(() => g.RemoverTecnico(ordem.Id, instante.AddTicks(-1)));
+    Lanca<ArgumentException>(() => g.Avancar(ordem.Id, StatusOrdem.EmExecucao, instante.AddTicks(-1)));
+    Igual(comTecnico, g.ObterRegistro(ordem.Id));
+    Igual(StatusOrdem.Aberta, g.ObterOrdem(ordem.Id).Status);
+
+    Igual(StatusOrdem.EmExecucao,
+        g.Avancar(ordem.Id, StatusOrdem.EmExecucao, instante.ToOffset(TimeSpan.FromHours(-3))).Status);
+    Igual(instante, g.ObterRegistro(ordem.Id).Historico.Last().Quando);
+});
+
 Testar("consultas de clientes, equipamentos, ordens e propostas retornam retratos somente leitura", () =>
 {
     var g = new GestaoOficina();
