@@ -1045,6 +1045,43 @@ Testar("lista ordens ativas sem prazo", () =>
     Igual(1, retrato.Count);
 });
 
+Testar("consulta atrasos do técnico, sem alterar ordens nem o resumo geral", () =>
+{
+    var g = Preparar();
+    OrdemServico Abrir(string descricao, int horas) =>
+        g.Abrir(1, 1, descricao, prazo: agora.AddHours(horas), agora: agora);
+
+    var mesma = Abrir("Mesmo prazo", 2);
+    var anterior = Abrir("Prazo anterior", 1);
+    var empate = Abrir("Mesmo prazo, ID maior", 2);
+    var outra = Abrir("Outro técnico", 1);
+    var semTecnico = Abrir("Sem técnico", 1);
+    var cancelada = Abrir("Cancelada", 1);
+    var noLimite = Abrir("Vence agora", 3);
+    var semPrazo = g.Abrir(1, 1, "Sem prazo", agora: agora);
+    foreach (var ordem in new[] { mesma, anterior, empate, cancelada, noLimite, semPrazo })
+        g.AtribuirTecnico(ordem.Id, "Ana Castro", agora);
+    g.AtribuirTecnico(outra.Id, "Ana Castro Silva", agora);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada, agora);
+
+    var referencia = agora.AddHours(3);
+    var registro = g.ObterRegistro(anterior.Id);
+    var retrato = g.Atrasadas(referencia, "  ana castro  ");
+    SomenteLeitura(retrato);
+    Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { anterior.Id, mesma.Id, empate.Id }));
+    Igual(5, g.Atrasadas(referencia).Count);
+    Igual(5, g.Resumo(referencia).Atrasadas);
+    Igual(registro, g.ObterRegistro(anterior.Id));
+    Igual(0, g.Atrasadas(referencia, "Ana").Count);
+    Lanca<ArgumentException>(() => g.Atrasadas(referencia, "  "));
+    Lanca<ArgumentException>(() => g.Atrasadas(referencia, new string('a', 121)));
+
+    g.RemoverTecnico(anterior.Id, agora);
+    Igual(2, g.Atrasadas(referencia, "Ana Castro").Count);
+    Igual(3, retrato.Count);
+    Igual(semTecnico.Id, g.Atrasadas(referencia).Single(o => o.Id == semTecnico.Id).Id);
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));
