@@ -152,6 +152,21 @@ public sealed class GestaoOficina
         }
     }
 
+    /// <summary>Retira o prazo de uma ordem ativa, registrando o valor anterior.</summary>
+    public RegistroOrdem RemoverPrazo(int ordemId, DateTimeOffset? agora = null)
+    {
+        lock (_gate)
+        {
+            var registro = RegistroInterno(ordemId);
+            if (_ordens.Obter(ordemId).Status is StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                throw new InvalidOperationException("Ordem encerrada.");
+            if (registro.Prazo is not { } prazoAnterior)
+                return registro;
+            return AtualizarRegistro(registro, "PrazoRemovido", prazoAnterior.ToString("O"),
+                agora ?? DateTimeOffset.UtcNow, r => r with { Prazo = null });
+        }
+    }
+
     public RegistroOrdem AlterarPrioridade(int ordemId, PrioridadeOrdem prioridade,
         DateTimeOffset? agora = null)
     {

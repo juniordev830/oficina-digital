@@ -70,6 +70,11 @@ dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
 ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
 `gestao.Atrasadas(agora)`.
 
+Se um prazo deixar de valer, use `gestao.RemoverPrazo(ordem.Id)` na ordem
+ainda não encerrada. A ordem sai das consultas por prazo sem perder o valor
+anterior no histórico. O status não muda; repetir a remoção não duplica
+o registro.
+
 Para identificar trabalhos ainda sem responsável, consulte
 `gestao.ListarSemTecnico()`. O método retorna ordens não encerradas sem
 técnico, por ID, em uma lista somente leitura. Não atribui ninguém nem
