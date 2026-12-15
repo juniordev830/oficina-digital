@@ -36,7 +36,8 @@ internal static class Validation
     {
         var email = Required(value, "email", 254);
         var at = email.IndexOf('@');
-        if (at <= 0 || at == email.Length - 1 || email.Contains(' '))
+        if (at <= 0 || at == email.Length - 1 || at != email.LastIndexOf('@')
+            || email.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
             throw new ArgumentException("Email inválido.", nameof(value));
         var domain = email[(at + 1)..];
         if (!domain.Contains('.') || domain.StartsWith('.') || domain.EndsWith('.'))
