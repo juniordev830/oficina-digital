@@ -68,7 +68,12 @@ Para planejar a próxima semana, use `gestao.ProximosVencimentos(inicio, fim)`:
 a consulta lista apenas ordens abertas, em execução ou prontas que têm prazo
 dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
 ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
-`gestao.Atrasadas(agora)`.
+`gestao.Atrasadas(agora)`. Para acompanhar a fila de uma pessoa, use
+`gestao.Atrasadas(agora, "Ana Castro")`: a busca compara o nome inteiro,
+ignora espaços nas pontas e diferenças de maiúsculas/minúsculas, e rejeita
+nome vazio. Ambos os métodos retornam retratos somente leitura, por prazo
+e depois por ID. Uma ordem só entra após passar o prazo; ordens encerradas
+ou sem prazo ficam de fora.
 
 Se um prazo deixar de valer, use `gestao.RemoverPrazo(ordem.Id)` na ordem
 ainda não encerrada. A ordem sai das consultas por prazo sem perder o valor

@@ -311,13 +311,24 @@ public sealed class GestaoOficina
             .ToArray());
     }
 
-    public IReadOnlyList<OrdemServico> Atrasadas(DateTimeOffset agora)
+    public IReadOnlyList<OrdemServico> Atrasadas(DateTimeOffset agora) =>
+        ConsultarAtrasadas(agora, null);
+
+    /// <summary>Lista as ordens atrasadas atribuídas a um técnico específico.</summary>
+    public IReadOnlyList<OrdemServico> Atrasadas(DateTimeOffset agora, string tecnico) =>
+        ConsultarAtrasadas(agora, Validation.Required(tecnico, nameof(tecnico), 120));
+
+    private IReadOnlyList<OrdemServico> ConsultarAtrasadas(DateTimeOffset agora, string? tecnico)
     {
         lock (_gate)
             return Array.AsReadOnly(_ordens.Listar().Where(o =>
                 o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
-                && _registros[o.Id].Prazo is { } prazo && prazo < agora)
-                .OrderBy(o => _registros[o.Id].Prazo).ToArray());
+                && _registros[o.Id].Prazo is { } prazo && prazo < agora
+                && (tecnico is null || string.Equals(_registros[o.Id].Tecnico,
+                    tecnico, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(o => _registros[o.Id].Prazo)
+                .ThenBy(o => o.Id)
+                .ToArray());
     }
 
     /// <summary>Lista ordens não encerradas com prazo no intervalo inclusivo.</summary>
