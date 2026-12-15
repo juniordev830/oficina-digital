@@ -87,7 +87,7 @@ por ID; se nenhum registro corresponder, retorna só o cabeçalho.
 
 ## Regras de negócio
 
-Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem não podem ser registrados com data anterior ao último movimento; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
+Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
 
 Para corrigir um item de rascunho, use `OrcamentosService.AlterarItem`.
 O ID e a posição do item ficam intactos, e o histórico registra a alteração
