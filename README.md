@@ -128,3 +128,5 @@ Veja o [roteiro de testes e manutenção](docs/GUIA_DE_VALIDACAO.md) para valida
 Em qual camada você impediria o avanço de uma ordem com orçamento pendente? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+Use `ListarSemPrazo()` para encontrar ordens ativas que ainda precisam de prazo. A consulta retorna uma lista estável por ID, sem ordens entregues ou canceladas, e não altera o cadastro.
