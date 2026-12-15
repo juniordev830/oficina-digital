@@ -975,6 +975,28 @@ Testar("consulta de ordens sem técnico ignora encerradas e não altera retratos
     Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { aberta.Id, emExecucao.Id, pronta.Id }));
 });
 
+Testar("remover prazo corrige consultas sem apagar o histórico", () =>
+{
+    var g = Preparar();
+    var prazo = agora.AddHours(1);
+    var ordem = g.Abrir(1, 1, "Serviço fictício", prazo: prazo, agora: agora);
+    var original = g.ObterRegistro(ordem.Id);
+    Lanca<ArgumentException>(() => g.RemoverPrazo(ordem.Id, agora.AddTicks(-1)));
+    Igual(original, g.ObterRegistro(ordem.Id));
+
+    var semPrazo = g.RemoverPrazo(ordem.Id, agora.AddMinutes(30));
+    Igual<DateTimeOffset?>(null, semPrazo.Prazo);
+    Igual<DateTimeOffset?>(prazo, original.Prazo);
+    Igual("PrazoRemovido", semPrazo.Historico[^1].Evento);
+    Igual(prazo.ToString("O"), semPrazo.Historico[^1].Detalhe);
+    Igual(semPrazo, g.RemoverPrazo(ordem.Id, agora.AddHours(1)));
+    Igual(StatusOrdem.Aberta, g.ObterOrdem(ordem.Id).Status);
+    Igual(0, g.Atrasadas(agora.AddHours(2)).Count);
+    Igual(0, g.ProximosVencimentos(agora, prazo).Count);
+    g.Avancar(ordem.Id, StatusOrdem.Cancelada, agora.AddHours(1));
+    Lanca<InvalidOperationException>(() => g.RemoverPrazo(ordem.Id, agora.AddHours(2)));
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));
