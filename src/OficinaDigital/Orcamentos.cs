@@ -127,8 +127,11 @@ public sealed class OrcamentosService
     private Orcamento Registrar(Orcamento anterior, Orcamento atualizado,
         string acao, DateTimeOffset? agora, string? observacao = null)
     {
+        var instante = agora ?? DateTimeOffset.UtcNow;
+        if (instante < anterior.Historico[^1].Quando)
+            throw new ArgumentException("Movimento anterior ao último registro do orçamento.", nameof(agora));
         var historico = anterior.Historico.ToImmutableList().Add(new EventoOrcamento(
-            agora ?? DateTimeOffset.UtcNow, acao, observacao));
+            instante, acao, observacao));
         var final = atualizado with { Historico = historico };
         _orcamentos[anterior.Id] = final;
         return final;
@@ -142,9 +145,10 @@ public sealed class OrcamentosService
             var atual = ObterInterno(orcamentoId);
             ExigirRascunho(atual);
             var item = ItemOrcamento.Criar(_proximoItemId, tipo, descricao, quantidade, valorUnitario);
-            _proximoItemId++;
-            return Registrar(atual, atual with { Itens = atual.Itens.ToImmutableList().Add(item) },
+            var atualizado = Registrar(atual, atual with { Itens = atual.Itens.ToImmutableList().Add(item) },
                 "ItemAdicionado", agora, item.Descricao);
+            _proximoItemId++;
+            return atualizado;
         }
     }
 

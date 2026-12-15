@@ -51,6 +51,26 @@ void SomenteLeitura<T>(IReadOnlyList<T> valores)
 var hoje = new DateOnly(2026, 11, 8);
 var agora = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
 
+Testar("orçamento rejeita movimentos retroativos sem consumir ID de item", () =>
+{
+    var service = new OrcamentosService();
+    var rascunho = service.Criar(1, hoje, hoje, agora);
+    Lanca<ArgumentException>(() => service.AdicionarItem(rascunho.Id, TipoItem.Peca,
+        "Peça fictícia", 1m, 10m, agora.AddSeconds(-1)));
+    Igual(rascunho, service.Obter(rascunho.Id));
+
+    var comItem = service.AdicionarItem(rascunho.Id, TipoItem.Peca,
+        "Peça fictícia", 1m, 10m, agora.AddMinutes(1));
+    Igual(1, comItem.Itens.Single().Id);
+    Lanca<ArgumentException>(() => service.Enviar(rascunho.Id, hoje, agora));
+    Igual(comItem, service.Obter(rascunho.Id));
+
+    var enviada = service.Enviar(rascunho.Id, hoje,
+        agora.AddMinutes(1).ToOffset(TimeSpan.FromHours(-3)));
+    Igual(EstadoOrcamento.Enviado, enviada.Estado);
+    Igual(comItem.Historico[^1].Quando, enviada.Historico[^1].Quando);
+});
+
 Testar("movimentos não podem anteceder o histórico nem alterar uma ordem rejeitada", () =>
 {
     var g = new GestaoOficina();
@@ -120,10 +140,10 @@ Testar("retira proposta enviada, preserva revisão e permite nova decisão", () 
     var cliente = gestao.Cadastro.CadastrarCliente("Cliente Fictício", "cliente@example.test");
     var equip = gestao.Cadastro.CadastrarEquipamento(cliente.Id, "Teste", "Marca", "Modelo");
     var ordem = gestao.Abrir(cliente.Id, equip.Id, "Serviço fictício");
-    var proposta = gestao.CriarOrcamento(ordem.Id, hoje, hoje);
+    var proposta = gestao.CriarOrcamento(ordem.Id, hoje, hoje, agora);
     Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(proposta.Id, hoje, "É rascunho"));
-    gestao.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Componente A", 2m, 40m);
-    var enviada = gestao.Orcamentos.Enviar(proposta.Id, hoje);
+    gestao.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Componente A", 2m, 40m, agora);
+    var enviada = gestao.Orcamentos.Enviar(proposta.Id, hoje, agora);
     Lanca<ArgumentException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje, " ", agora));
     Lanca<ArgumentException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje, new string('x', 501), agora));
     Lanca<InvalidOperationException>(() => gestao.Orcamentos.Retirar(enviada.Id, hoje.AddDays(1), "Correção", agora));
