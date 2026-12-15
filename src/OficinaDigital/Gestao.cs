@@ -285,6 +285,19 @@ public sealed class GestaoOficina
         }
     }
 
+    /// <summary>Consulta ordens não encerradas e ainda sem prazo, por ID.</summary>
+    public IReadOnlyList<OrdemServico> ListarSemPrazo()
+    {
+        lock (_gate)
+        {
+            return Array.AsReadOnly(_ordens.Listar()
+                .Where(o => o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                    && _registros[o.Id].Prazo is null)
+                .OrderBy(o => o.Id)
+                .ToArray());
+        }
+    }
+
     /// <summary>Busca uma parte do nome do equipamento, incluindo ordens encerradas.</summary>
     public IReadOnlyList<OrdemServico> BuscarPorEquipamento(string termo)
     {

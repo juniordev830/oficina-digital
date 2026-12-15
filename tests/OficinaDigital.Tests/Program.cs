@@ -1017,6 +1017,21 @@ Testar("remover prazo corrige consultas sem apagar o histórico", () =>
     Lanca<InvalidOperationException>(() => g.RemoverPrazo(ordem.Id, agora.AddHours(2)));
 });
 
+Testar("lista ordens ativas sem prazo", () =>
+{
+    var g = Preparar();
+    var aberta = g.Abrir(1, 1, "Aberta fictícia", agora: agora);
+    var agendada = g.Abrir(1, 1, "Agendada fictícia", prazo: agora.AddHours(1), agora: agora);
+    var fechada = g.Abrir(1, 1, "Cancelada fictícia", agora: agora);
+    g.Avancar(fechada.Id, StatusOrdem.Cancelada, agora);
+    var retrato = g.ListarSemPrazo();
+    SomenteLeitura(retrato);
+    Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { aberta.Id }));
+    g.RemoverPrazo(agendada.Id, agora);
+    Verdadeiro(g.ListarSemPrazo().Select(o => o.Id).SequenceEqual(new[] { aberta.Id, agendada.Id }));
+    Igual(1, retrato.Count);
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));
