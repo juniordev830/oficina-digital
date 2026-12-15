@@ -290,6 +290,19 @@ Testar("cliente valida nome e email", () =>
     Lanca<ArgumentException>(() => s.CadastrarCliente(new string('x', 201), "a@b.com"));
 });
 
+Testar("cadastro e edição rejeitam emails com separador repetido ou espaços internos", () =>
+{
+    var cadastro = new CadastroOficina();
+    var cliente = cadastro.CadastrarCliente("Cliente fictício", "  CONTATO@exemplo.com  ");
+    foreach (var email in new[] { "a@@exemplo.com", "a\tb@exemplo.com", "a@exemplo\n.com" })
+    {
+        Lanca<ArgumentException>(() => cadastro.CadastrarCliente("Outro", email));
+        Lanca<ArgumentException>(() => cadastro.AtualizarCliente(cliente.Id, "Outro", email));
+    }
+    Igual("contato@exemplo.com", cadastro.ObterCliente(cliente.Id).Email);
+    Igual(1, cadastro.ListarClientes().Count);
+});
+
 Testar("email duplicado não consome identificador", () =>
 {
     var s = new CadastroOficina();
