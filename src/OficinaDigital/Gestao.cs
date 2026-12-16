@@ -332,7 +332,16 @@ public sealed class GestaoOficina
     }
 
     /// <summary>Lista ordens não encerradas com prazo no intervalo inclusivo.</summary>
-    public IReadOnlyList<OrdemServico> ProximosVencimentos(DateTimeOffset inicio, DateTimeOffset fim)
+    public IReadOnlyList<OrdemServico> ProximosVencimentos(DateTimeOffset inicio, DateTimeOffset fim) =>
+        ConsultarVencimentos(inicio, fim, null);
+
+    /// <summary>Lista vencimentos no intervalo inclusivo para o técnico informado.</summary>
+    public IReadOnlyList<OrdemServico> ProximosVencimentos(DateTimeOffset inicio,
+        DateTimeOffset fim, string tecnico) =>
+        ConsultarVencimentos(inicio, fim, Validation.Required(tecnico, nameof(tecnico), 120));
+
+    private IReadOnlyList<OrdemServico> ConsultarVencimentos(DateTimeOffset inicio,
+        DateTimeOffset fim, string? tecnico)
     {
         if (fim < inicio)
             throw new ArgumentException("Fim anterior ao início do intervalo.", nameof(fim));
@@ -340,7 +349,9 @@ public sealed class GestaoOficina
         {
             return Array.AsReadOnly(_ordens.Listar()
                 .Where(o => o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
-                    && _registros[o.Id].Prazo is { } prazo && prazo >= inicio && prazo <= fim)
+                    && _registros[o.Id].Prazo is { } prazo && prazo >= inicio && prazo <= fim
+                    && (tecnico is null || string.Equals(_registros[o.Id].Tecnico,
+                        tecnico, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(o => _registros[o.Id].Prazo)
                 .ThenBy(o => o.Id)
                 .ToArray());
