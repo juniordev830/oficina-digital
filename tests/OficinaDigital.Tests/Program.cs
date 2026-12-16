@@ -1092,6 +1092,25 @@ Testar("consulta atrasos do técnico, sem alterar ordens nem o resumo geral", ()
     Igual(semTecnico.Id, g.Atrasadas(referencia).Single(o => o.Id == semTecnico.Id).Id);
 });
 
+Testar("alterar validade apenas no rascunho com histórico íntegro", () =>
+{
+    var s = new OrcamentosService();
+    var hoje = new DateOnly(2026, 12, 1);
+    var instante = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+    var o = s.Criar(1, hoje, hoje, instante);
+    Lanca<ArgumentException>(() => s.AlterarValidade(o.Id, hoje.AddDays(-1), hoje, instante));
+    Lanca<ArgumentException>(() => s.AlterarValidade(o.Id, hoje.AddDays(1), hoje, instante.AddSeconds(-1)));
+    Igual(o, s.Obter(o.Id));
+    var atualizado = s.AlterarValidade(o.Id, hoje.AddDays(2), hoje, instante);
+    Igual(hoje.AddDays(2), atualizado.ValidoAte);
+    Igual("ValidadeAlterada", atualizado.Historico.Last().Acao);
+    Igual(hoje, o.ValidoAte);
+    s.AdicionarItem(o.Id, TipoItem.Peca, "Item fictício", 1, 1m, instante);
+    var enviado = s.Enviar(o.Id, hoje.AddDays(2), instante);
+    Lanca<InvalidOperationException>(() => s.AlterarValidade(o.Id, hoje.AddDays(3), hoje, instante));
+    Igual(enviado, s.Obter(o.Id));
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));

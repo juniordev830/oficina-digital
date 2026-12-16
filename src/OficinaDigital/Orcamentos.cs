@@ -205,6 +205,20 @@ public sealed class OrcamentosService
         }
     }
 
+    /// <summary>Ajusta a validade de um orçamento antes de enviá-lo.</summary>
+    public Orcamento AlterarValidade(int id, DateOnly validoAte, DateOnly hoje,
+        DateTimeOffset? agora = null)
+    {
+        lock (_gate)
+        {
+            var atual = ObterInterno(id);
+            ExigirRascunho(atual);
+            if (validoAte < hoje)
+                throw new ArgumentException("Validade anterior à data atual.", nameof(validoAte));
+            return Registrar(atual, atual with { ValidoAte = validoAte }, "ValidadeAlterada", agora);
+        }
+    }
+
     public Orcamento Enviar(int id, DateOnly hoje, DateTimeOffset? agora = null)
     {
         lock (_gate)
