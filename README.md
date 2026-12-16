@@ -87,6 +87,10 @@ por ID; se nenhum registro corresponder, retorna só o cabeçalho.
 
 Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
 
+Antes do envio, use `gestao.Orcamentos.AlterarValidade(orcamento.Id, hoje.AddDays(7), hoje)`
+para corrigir o vencimento no mesmo rascunho. A mudança fica no histórico;
+datas anteriores a hoje são rejeitadas, e uma proposta já enviada não muda.
+
 Para corrigir um item de rascunho, use `OrcamentosService.AlterarItem`.
 O ID e a posição do item ficam intactos, e o histórico registra a alteração
 sem duplicá-la ao reenviar os mesmos dados. Veja os [critérios de edição](docs/specs/corrigir-item-do-rascunho.md).
