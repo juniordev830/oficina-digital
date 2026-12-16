@@ -67,7 +67,9 @@ Repetir a remoção em uma ordem ativa já sem técnico não cria outro evento.
 Para planejar a próxima semana, use `gestao.ProximosVencimentos(inicio, fim)`:
 a consulta lista apenas ordens abertas, em execução ou prontas que têm prazo
 dentro do intervalo, incluindo os dois limites. A lista é somente leitura e
-ordenada por prazo, com desempate por ID. Para prazos já vencidos, use
+ordenada por prazo, com desempate por ID. Para planejar os vencimentos de uma
+pessoa, use `gestao.ProximosVencimentos(inicio, fim, "Ana Castro")`, com a mesma
+comparação de nome usada para as ordens atrasadas. Para prazos já vencidos, use
 `gestao.Atrasadas(agora)`. Para acompanhar a fila de uma pessoa, use
 `gestao.Atrasadas(agora, "Ana Castro")`: a busca compara o nome inteiro,
 ignora espaços nas pontas e diferenças de maiúsculas/minúsculas, e rejeita

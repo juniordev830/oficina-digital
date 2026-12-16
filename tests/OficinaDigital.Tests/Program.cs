@@ -806,8 +806,11 @@ Testar("gestão lista próximos vencimentos por prazo e ID, com limites inclusiv
     var inicio = agora.AddDays(1);
     var fim = inicio.AddDays(2);
     var ultimo = Abrir(fim);
+    g.AtribuirTecnico(ultimo.Id, "Ana Castro", agora);
     var primeiro = Abrir(inicio.ToOffset(TimeSpan.FromHours(-3)));
+    g.AtribuirTecnico(primeiro.Id, "Ana Castro", agora);
     var empate = Abrir(inicio);
+    g.AtribuirTecnico(empate.Id, "Ana Pessoa", agora);
     var emExecucao = Abrir(inicio.AddHours(2));
     g.Avancar(emExecucao.Id, StatusOrdem.EmExecucao);
     var pronta = Abrir(fim.AddHours(-1));
@@ -823,6 +826,11 @@ Testar("gestão lista próximos vencimentos por prazo e ID, com limites inclusiv
     Abrir(fim.AddTicks(1));
     Abrir(null);
 
+    var pessoal = g.ProximosVencimentos(inicio, fim, "  ana castro  ");
+    SomenteLeitura(pessoal);
+    Verdadeiro(pessoal.Select(o => o.Id).SequenceEqual(new[] { primeiro.Id, ultimo.Id }));
+    Igual(0, g.ProximosVencimentos(inicio, fim, "Ana").Count);
+    Lanca<ArgumentException>(() => g.ProximosVencimentos(inicio, fim, " "));
     var lista = g.ProximosVencimentos(inicio, fim);
     SomenteLeitura(lista);
     Verdadeiro(lista.Select(o => o.Id).SequenceEqual(
@@ -831,6 +839,8 @@ Testar("gestão lista próximos vencimentos por prazo e ID, com limites inclusiv
     Igual(0, g.ProximosVencimentos(fim.AddDays(1), fim.AddDays(2)).Count);
     Lanca<ArgumentException>(() => g.ProximosVencimentos(fim, inicio));
     g.Avancar(primeiro.Id, StatusOrdem.Cancelada);
+    Igual(StatusOrdem.Aberta, pessoal[0].Status);
+    Igual(ultimo.Id, g.ProximosVencimentos(inicio, fim, "Ana Castro").Single().Id);
     Igual(StatusOrdem.Aberta, lista[0].Status);
     Igual(4, g.ProximosVencimentos(inicio, fim).Count);
 });
