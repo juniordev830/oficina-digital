@@ -1055,6 +1055,28 @@ Testar("lista ordens ativas sem prazo", () =>
     Igual(1, retrato.Count);
 });
 
+Testar("filtra ordens sem prazo pelo nome inteiro do técnico", () =>
+{
+    var g = Preparar();
+    var aberta = g.Abrir(1, 1, "Aberta fictícia", agora: agora);
+    var agendada = g.Abrir(1, 1, "Agendada fictícia", prazo: agora.AddHours(1), agora: agora);
+    var fechada = g.Abrir(1, 1, "Cancelada fictícia", agora: agora);
+    var outra = g.Abrir(1, 1, "Outro técnico", agora: agora);
+    foreach (var ordem in new[] { aberta, agendada, fechada })
+        g.AtribuirTecnico(ordem.Id, "Ana Castro", agora);
+    g.AtribuirTecnico(outra.Id, "Ana Castro Silva", agora);
+    g.Avancar(fechada.Id, StatusOrdem.Cancelada, agora);
+    var retrato = g.ListarSemPrazo(" ana castro ");
+    SomenteLeitura(retrato);
+    Verdadeiro(retrato.Select(o => o.Id).SequenceEqual(new[] { aberta.Id }));
+    Igual(0, g.ListarSemPrazo("Ana").Count);
+    Lanca<ArgumentException>(() => g.ListarSemPrazo(" "));
+    g.RemoverPrazo(agendada.Id, agora);
+    Verdadeiro(g.ListarSemPrazo("ANA CASTRO").Select(o => o.Id).SequenceEqual(new[] { aberta.Id, agendada.Id }));
+    Igual(1, retrato.Count);
+    Igual(3, g.ListarSemPrazo().Count);
+});
+
 Testar("consulta atrasos do técnico, sem alterar ordens nem o resumo geral", () =>
 {
     var g = Preparar();
