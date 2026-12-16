@@ -131,4 +131,8 @@ Em qual camada você impediria o avanço de uma ordem com orçamento pendente? O
 
 Mantido por [João Junior](https://github.com/juniordev830).
 
-Use `ListarSemPrazo()` para encontrar ordens ativas que ainda precisam de prazo. A consulta retorna uma lista estável por ID, sem ordens entregues ou canceladas, e não altera o cadastro.
+Use `gestao.ListarSemPrazo()` para encontrar ordens ativas que ainda precisam
+de prazo. Na distribuição por responsável, `gestao.ListarSemPrazo("Ana Castro")`
+retorna só as ordens atribuídas a esse nome completo, sem distinguir maiúsculas
+de minúsculas. As consultas não alteram o cadastro, excluem ordens encerradas e
+ordenam o resultado por ID.

@@ -286,13 +286,20 @@ public sealed class GestaoOficina
     }
 
     /// <summary>Consulta ordens não encerradas e ainda sem prazo, por ID.</summary>
-    public IReadOnlyList<OrdemServico> ListarSemPrazo()
+    public IReadOnlyList<OrdemServico> ListarSemPrazo() => ConsultarSemPrazo(null);
+
+    /// <summary>Consulta ordens ativas sem prazo atribuídas ao técnico informado.</summary>
+    public IReadOnlyList<OrdemServico> ListarSemPrazo(string tecnico) =>
+        ConsultarSemPrazo(Validation.Required(tecnico, nameof(tecnico), 120));
+
+    private IReadOnlyList<OrdemServico> ConsultarSemPrazo(string? tecnico)
     {
         lock (_gate)
         {
             return Array.AsReadOnly(_ordens.Listar()
                 .Where(o => o.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
-                    && _registros[o.Id].Prazo is null)
+                    && _registros[o.Id].Prazo is null
+                    && (tecnico is null || string.Equals(_registros[o.Id].Tecnico, tecnico, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(o => o.Id)
                 .ToArray());
         }
