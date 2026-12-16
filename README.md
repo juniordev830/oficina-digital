@@ -28,26 +28,17 @@ O teste executável usa apenas a biblioteca padrão do .NET; o processo termina 
 
 ## Exemplo de uso
 
-```csharp
-using OficinaDigital;
+O [exemplo completo](examples/PrimeiraOrdem/Program.cs) usa dados fictícios,
+aprova um orçamento de R$ 250,00 e acompanha a ordem até a entrega. Na raiz
+do clone, execute:
 
-var gestao = new GestaoOficina();
-var cliente = gestao.Cadastro.CadastrarCliente("Cliente Exemplo", "exemplo@dominio.com");
-var equipamento = gestao.Cadastro.CadastrarEquipamento(
-    cliente.Id, "Notebook", "Marca Exemplo", "Modelo X", "SN-0001");
-var ordem = gestao.Abrir(cliente.Id, equipamento.Id, "Substituir bateria");
-
-var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
-var orcamento = gestao.CriarOrcamento(ordem.Id, hoje.AddDays(7), hoje);
-gestao.Orcamentos.AdicionarItem(orcamento.Id, TipoItem.Peca, "Bateria", 1, 180m);
-gestao.Orcamentos.AdicionarItem(orcamento.Id, TipoItem.MaoDeObra, "Instalação", 1, 70m);
-gestao.Orcamentos.Enviar(orcamento.Id, hoje);
-gestao.Orcamentos.Decidir(orcamento.Id, true, hoje);
-gestao.Avancar(ordem.Id, StatusOrdem.EmExecucao);
-gestao.Avancar(ordem.Id, StatusOrdem.Pronta);
-gestao.Avancar(ordem.Id, StatusOrdem.Entregue);
-Console.WriteLine(gestao.ExportarCsv());
+```bash
+dotnet run --project examples/PrimeiraOrdem/PrimeiraOrdem.csproj --configuration Release
 ```
+
+O resultado é um CSV com cabeçalho e uma única linha para o equipamento
+`Marca Exemplo Modelo X`, no estado `Entregue`. A coluna `aberta_em` varia conforme o
+horário de execução. O exemplo não grava dados nem precisa de banco.
 
 Para organizar a retirada e a execução, `gestao.ListarPendentes()` lista primeiro as ordens prontas,
 depois as em execução e por fim as abertas, ordenadas por ID dentro de cada estado.
