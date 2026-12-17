@@ -117,6 +117,50 @@ Use dados fictícios durante desenvolvimento e testes. Não envie informações 
 - `src/OficinaDigital/Gestao.cs` — fluxo integrado, prazos, filtros e relatórios.
 - `tests/OficinaDigital.Tests/Program.cs` — testes de regressão e casos de borda.
 
+### Mapa de arquitetura
+
+```mermaid
+flowchart TD
+    subgraph uso["Entrada local"]
+        exemplo("Exemplo executável<br/>examples/PrimeiraOrdem/Program.cs")
+    end
+    subgraph operacao["Fluxo da oficina"]
+        gestao("Gestão, prazos e histórico<br/>Gestao.cs · GestaoOficina")
+    end
+    subgraph dominio["Regras e dados em memória"]
+        cadastro("Clientes e equipamentos<br/>Cadastro.cs · CadastroOficina")
+        ordens("Ciclo da ordem<br/>Domain.cs · OficinaService")
+        orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
+    end
+    subgraph saida["Consulta e exportação"]
+        csv("Relatório CSV<br/>Gestao.cs · ExportarCsv")
+    end
+    exemplo -->|abre e acompanha a ordem| gestao
+    gestao -->|verifica vínculo do equipamento| cadastro
+    gestao -->|aplica transições de estado| ordens
+    gestao -->|cria e verifica propostas| orcamentos
+    gestao -->|formata o relatório| csv
+    csv -->|exemplo imprime no terminal| exemplo
+
+    classDef entrada fill:#DCECFB,stroke:#587B9A,color:#172C42
+    classDef fluxo fill:#DDF2E6,stroke:#498467,color:#193B2C
+    classDef regra fill:#FBE8D7,stroke:#A07146,color:#462D1A
+    classDef exporta fill:#F7DFE8,stroke:#9B6280,color:#43243A
+    class exemplo entrada
+    class gestao fluxo
+    class cadastro,ordens,orcamentos regra
+    class csv exporta
+    style uso fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
+    style operacao fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
+    style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
+    style saida fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
+```
+
+No código: [exemplo](examples/PrimeiraOrdem/Program.cs), [gestão e CSV](src/OficinaDigital/Gestao.cs),
+[cadastro](src/OficinaDigital/Cadastro.cs), [ordens](src/OficinaDigital/Domain.cs)
+e [orçamentos](src/OficinaDigital/Orcamentos.cs). O núcleo opera em memória,
+sem banco ou servidor; o exemplo imprime o CSV no terminal.
+
 ## Licença
 
 Ainda não definida.
