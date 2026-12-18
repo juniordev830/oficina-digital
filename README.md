@@ -119,28 +119,31 @@ Use dados fictícios durante desenvolvimento e testes. Não envie informações 
 
 ### Mapa de arquitetura
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ```mermaid
 flowchart TD
-    subgraph uso["Entrada local"]
-        exemplo("Exemplo executável<br/>examples/PrimeiraOrdem/Program.cs")
+    subgraph MAPA["Fluxo do projeto"]
+        subgraph uso["Entrada local"]
+            exemplo("Exemplo executável<br/>examples/PrimeiraOrdem/Program.cs")
+        end
+        subgraph operacao["Fluxo da oficina"]
+            gestao("Gestão, prazos e histórico<br/>Gestao.cs · GestaoOficina")
+        end
+        subgraph dominio["Regras e dados em memória"]
+            cadastro("Clientes e equipamentos<br/>Cadastro.cs · CadastroOficina")
+            ordens("Ciclo da ordem<br/>Domain.cs · OficinaService")
+            orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
+        end
+        subgraph saida["Consulta e exportação"]
+            csv("Relatório CSV<br/>Gestao.cs · ExportarCsv")
+        end
+        exemplo -->|"abre e acompanha a ordem"| gestao
+        gestao -->|"verifica vínculo do equipamento"| cadastro
+        gestao -->|"aplica transições de estado"| ordens
+        gestao -->|"cria e verifica propostas"| orcamentos
+        gestao -->|"formata o relatório"| csv
+        csv -->|"devolve o CSV ao exemplo"| exemplo
     end
-    subgraph operacao["Fluxo da oficina"]
-        gestao("Gestão, prazos e histórico<br/>Gestao.cs · GestaoOficina")
-    end
-    subgraph dominio["Regras e dados em memória"]
-        cadastro("Clientes e equipamentos<br/>Cadastro.cs · CadastroOficina")
-        ordens("Ciclo da ordem<br/>Domain.cs · OficinaService")
-        orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
-    end
-    subgraph saida["Consulta e exportação"]
-        csv("Relatório CSV<br/>Gestao.cs · ExportarCsv")
-    end
-    exemplo -->|abre e acompanha a ordem| gestao
-    gestao -->|verifica vínculo do equipamento| cadastro
-    gestao -->|aplica transições de estado| ordens
-    gestao -->|cria e verifica propostas| orcamentos
-    gestao -->|formata o relatório| csv
-    csv -->|exemplo imprime no terminal| exemplo
 
     classDef entrada fill:#DCECFB,stroke:#587B9A,color:#172C42
     classDef fluxo fill:#DDF2E6,stroke:#498467,color:#193B2C
@@ -154,6 +157,7 @@ flowchart TD
     style operacao fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
     style saida fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
 
 No código: [exemplo](examples/PrimeiraOrdem/Program.cs), [gestão e CSV](src/OficinaDigital/Gestao.cs),
