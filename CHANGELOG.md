@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Próxima revisão
+
+- Um filtro de técnico informado mas vazio/inválido em `GestaoOficina.Buscar`
+  gera erro sem ampliar a consulta; `null` continua significando sem filtro.
+- O pacote fonte é criado exclusivamente com permissões privadas em POSIX
+  e recusa links físicos nos arquivos incluídos.
+
 ## 0.1.1
 
 - O cadastro integrado protege equipamentos referenciados por ordens, abertas

@@ -245,6 +245,9 @@ public sealed class GestaoOficina
         int? clienteId = null, int? equipamentoId = null, PrioridadeOrdem? prioridade = null,
         string? tecnico = null)
     {
+        // null é a omissão deliberada do filtro; um nome fornecido, porém
+        // inválido, não pode ampliar a consulta para todas as ordens.
+        var nome = tecnico is null ? null : Validation.Required(tecnico, nameof(tecnico), 120);
         lock (_gate)
         {
             var query = _ordens.Listar().AsEnumerable();
@@ -255,9 +258,9 @@ public sealed class GestaoOficina
                 query = query.Where(o => _registros[o.Id].EquipamentoId == equipamentoId);
             if (prioridade is not null)
                 query = query.Where(o => _registros[o.Id].Prioridade == prioridade);
-            if (!string.IsNullOrWhiteSpace(tecnico))
+            if (nome is not null)
                 query = query.Where(o => string.Equals(_registros[o.Id].Tecnico,
-                    tecnico.Trim(), StringComparison.OrdinalIgnoreCase));
+                    nome, StringComparison.OrdinalIgnoreCase));
             return Array.AsReadOnly(query.OrderBy(o => o.Id).ToArray());
         }
     }
