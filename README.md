@@ -38,7 +38,11 @@ python tools/verify_source.py
 A verificação compara dois arquivos ZIP byte a byte, valida os membros da
 lista explícita, extrai em uma pasta temporária e executa todos os testes e o
 exemplo do consumidor. Não inclui dependências instaladas, arquivos pessoais
-ou binários. A versão anterior pode ser restaurada reconstruindo a biblioteca
+ou binários. O empacotador recusa arquivos fonte com links simbólicos ou
+físicos e cria o ZIP de forma exclusiva (sem sobrescrever), com permissões
+privadas desde a abertura em POSIX (0600 ou mais restritas). Use checkout e
+diretório de saída confiáveis; em Windows a proteção por ACL cabe ao ambiente.
+A versão anterior pode ser restaurada reconstruindo a biblioteca
 a partir do commit correspondente; não há migração de estado porque é volátil.
 O pacote é para validação pelo mantenedor, não publicação comercial.
 Consulte o [histórico](CHANGELOG.md) e as [medições locais e seus limites](docs/GUIA_DE_VALIDACAO.md).
@@ -66,6 +70,13 @@ somente leitura, sem alterar as ordens.
 As listagens de clientes, equipamentos, garantias, ordens e orçamentos também
 retornam coleções somente leitura. Para ver mudanças feitas depois da
 consulta, solicite uma nova lista.
+
+`gestao.Buscar(tecnico: "Ana Castro")` filtra por nome inteiro, sem
+diferenciar maiúsculas/minúsculas e ignorando espaços nas pontas. Para listar
+sem esse filtro, omita o parâmetro ou use `null`. Um nome explicitamente
+vazio, composto apenas por espaços ou maior que 120 caracteres gera erro,
+em vez de ampliar silenciosamente a consulta para todas as ordens. Esse
+filtro evita exposições acidentais, mas **não é autorização de acesso**.
 
 Quando uma ordem ainda ativa ficar sem responsável, use
 `gestao.RemoverTecnico(ordem.Id)`. A ordem mantém seu estado e prazo,
@@ -124,7 +135,11 @@ Esta implementação é **em memória**: ao encerrar o processo, os dados são p
 
 ## Privacidade e segurança
 
-Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio.
+Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
+controle a distribuição e o armazenamento do relatório no aplicativo consumidor.
+Use `gestao.Resumo(agora)` quando só precisar de indicadores agregados sem nomes.
+Não há política de retenção, autenticação, criptografia ou eliminação de dados
+durável no núcleo; essas responsabilidades pertencem ao aplicativo consumidor.
 
 ## Organização
 

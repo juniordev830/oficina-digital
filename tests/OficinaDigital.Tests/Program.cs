@@ -1214,6 +1214,24 @@ Testar("CSV protege marcadores após BOM e variantes de largura inteira", () =>
     Igual("\uFEFF @SUM(A1)", g.ObterRegistro(ordem.Id).Tecnico);
 });
 
+Testar("busca por técnico explícito vazio falha em vez de devolver toda a oficina", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("Cliente Fictício", "filtro@example.test");
+    var equipamento = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", "Marca", "Modelo");
+    var a = g.Abrir(cliente.Id, equipamento.Id, "Ordem A", agora: agora);
+    var b = g.Abrir(cliente.Id, equipamento.Id, "Ordem B", agora: agora);
+    g.AtribuirTecnico(a.Id, "Técnico A", agora);
+    g.AtribuirTecnico(b.Id, "Técnico B", agora);
+
+    Igual(2, g.Buscar().Count);
+    Igual(a.Id, g.Buscar(tecnico: "  TÉCNICO a  ").Single().Id);
+    Igual(0, g.Buscar(tecnico: "Nome inexistente").Count);
+    foreach (var invalido in new[] { "", " ", "\t\r\n", new string('x', 121) })
+        Lanca<ArgumentException>(() => g.Buscar(tecnico: invalido));
+    Igual(2, g.Buscar().Count);
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));

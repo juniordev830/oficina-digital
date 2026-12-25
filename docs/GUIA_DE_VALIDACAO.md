@@ -29,13 +29,18 @@ O segundo comando executa os cenários do projeto de testes e termina com códig
 
 `python tools/verify_source.py` (Python 3.10+ e SDK .NET 8) compara duas
 gerações do ZIP, abre o arquivo, extrai os membros permitidos e confirma a
-suíte e a saída CSV do exemplo. O pacote não substitui uma licença autoral,
+suíte e a saída CSV do exemplo. Também verifica que o ZIP existente não é
+sobrescrito, que novos ZIPs POSIX não permitem acesso a grupo/outros e que
+um arquivo fonte com link físico é rejeitado sem modificar a origem.
+Os controles de ACL do Windows e a proteção do checkout/diretório de saída
+dependem do ambiente consumidor. O pacote não substitui uma licença autoral,
 nem inclui dados reais ou dependências instaladas.
 
 ## Regressões que vale conferir
 
 - Ordens: equipamento do cliente certo, impedir exclusão de equipamento vinculado a ordem inclusive encerrada, disputa concorrente de abertura/exclusão e transições permitidas.
 - Orçamentos: vínculo de ordem válido também no serviço público integrado, validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
+- Consultas: nome de técnico explicitamente vazio ou inválido não amplia a busca; omitir o filtro mantém a listagem geral. Isso não constitui autorização.
 - Históricos: uma edição não altera as notas ou os itens já retornados em uma revisão anterior.
 - Exportação: o relatório mantém cabeçalho, escapa aspas e delimitadores e neutraliza marcadores de fórmula após BOM e variantes de largura inteira.
 
