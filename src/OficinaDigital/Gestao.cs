@@ -41,8 +41,22 @@ public sealed class GestaoOficina
     private readonly OficinaService _ordens = new();
     private readonly Dictionary<int, RegistroOrdem> _registros = new();
 
-    public CadastroOficina Cadastro { get; } = new();
-    public OrcamentosService Orcamentos { get; } = new();
+    public CadastroOficina Cadastro { get; }
+    public OrcamentosService Orcamentos { get; }
+
+    public GestaoOficina()
+    {
+        Cadastro = new CadastroOficina(_gate,
+            id => _registros.Values.Any(r => r.EquipamentoId == id));
+        Orcamentos = new OrcamentosService(_gate, ValidarOrdemParaOrcamento);
+    }
+
+    private void ValidarOrdemParaOrcamento(int ordemId)
+    {
+        RegistroInterno(ordemId);
+        if (_ordens.Obter(ordemId).Status is StatusOrdem.Entregue or StatusOrdem.Cancelada)
+            throw new InvalidOperationException("Ordem encerrada.");
+    }
 
     public OrdemServico Abrir(int clienteId, int equipamentoId, string descricao,
         PrioridadeOrdem prioridade = PrioridadeOrdem.Normal,
@@ -50,16 +64,16 @@ public sealed class GestaoOficina
     {
         if (!Enum.IsDefined(prioridade))
             throw new ArgumentOutOfRangeException(nameof(prioridade));
-        var cliente = Cadastro.ObterCliente(clienteId);
-        var equipamento = Cadastro.ObterEquipamento(equipamentoId);
-        if (equipamento.ClienteId != clienteId)
-            throw new InvalidOperationException("Equipamento não pertence ao cliente.");
         var instante = agora ?? DateTimeOffset.UtcNow;
         if (prazo is not null && prazo < instante)
             throw new ArgumentException("Prazo anterior à abertura.", nameof(prazo));
         var texto = Validation.Required(descricao, nameof(descricao), 1000);
         lock (_gate)
         {
+            var cliente = Cadastro.ObterCliente(clienteId);
+            var equipamento = Cadastro.ObterEquipamento(equipamentoId);
+            if (equipamento.ClienteId != clienteId)
+                throw new InvalidOperationException("Equipamento não pertence ao cliente.");
             var ordem = _ordens.AbrirOrdem(cliente.Nome,
                 $"{equipamento.Marca} {equipamento.Modelo}", texto);
             _registros.Add(ordem.Id, new RegistroOrdem(
@@ -225,15 +239,7 @@ public sealed class GestaoOficina
 
     public Orcamento CriarOrcamento(int ordemId, DateOnly validoAte, DateOnly hoje,
         DateTimeOffset? agora = null)
-    {
-        lock (_gate)
-        {
-            RegistroInterno(ordemId);
-            if (ObterOrdem(ordemId).Status is StatusOrdem.Entregue or StatusOrdem.Cancelada)
-                throw new InvalidOperationException("Ordem encerrada.");
-            return Orcamentos.Criar(ordemId, validoAte, hoje, agora);
-        }
-    }
+        => Orcamentos.Criar(ordemId, validoAte, hoje, agora);
 
     public IReadOnlyList<OrdemServico> Buscar(StatusOrdem? status = null,
         int? clienteId = null, int? equipamentoId = null, PrioridadeOrdem? prioridade = null,
@@ -385,8 +391,17 @@ public sealed class GestaoOficina
     private static string Csv(string? value)
     {
         var clean = value ?? "";
-        if (clean.Length > 0 && "=+-@\t\r".Contains(clean[0]))
-            clean = "'" + clean;
+        foreach (var caractere in clean)
+        {
+            if ("=+-@＝＋－＠\t\r\n".Contains(caractere))
+            {
+                clean = "'" + clean;
+                break;
+            }
+            // Alguns importadores ignoram espaços iniciais ou o BOM.
+            if (!char.IsWhiteSpace(caractere) && caractere != '\uFEFF')
+                break;
+        }
         return "\"" + clean.Replace("\"", "\"\"") + "\"";
     }
 

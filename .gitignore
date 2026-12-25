@@ -5,3 +5,7 @@ obj/
 # Local Visual Studio state
 .vs/
 *.csproj.user
+
+# Python packaging helpers
+__pycache__/
+dist/

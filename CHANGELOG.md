@@ -1,0 +1,16 @@
+# Histórico de versões
+
+## 0.1.1
+
+- O cadastro integrado protege equipamentos referenciados por ordens, abertas
+  ou encerradas, inclusive quando uma exclusão disputa a abertura de uma ordem.
+- A criação de orçamento pelo serviço público da gestão valida o vínculo com
+  ordem existente e não encerrada; a API de serviços isolados é preservada.
+- Relatórios CSV neutralizam também marcadores de fórmula após BOM e variantes
+  de largura inteira.
+- Inclui validação em CI do pacote fonte versionado e reproduzível.
+
+## 0.1.0
+
+- Biblioteca local de cadastro, ordens, acompanhamento de prazos, orçamentos e
+  relatórios, sem persistência ou serviço de rede.
