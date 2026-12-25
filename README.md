@@ -2,7 +2,7 @@
 
 **Navegação** · [Funcionalidades implementadas](#funcionalidades-implementadas) · [Executar](#executar) · [Exemplo de uso](#exemplo-de-uso) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
-Núcleo de gestão de assistência técnica em **.NET 8 / C#**, sem dependências externas e com testes executáveis no CI. Preserva as classes originais `OrdemServico` e `OficinaService`.
+Núcleo de gestão de assistência técnica v0.1.1 em **.NET 8 / C#**, sem dependências externas e com testes executáveis no CI. Preserva as classes originais `OrdemServico` e `OficinaService`.
 
 ## Funcionalidades implementadas
 
@@ -12,7 +12,7 @@ Núcleo de gestão de assistência técnica em **.NET 8 / C#**, sem dependência
 - **Operação:** técnico responsável, prioridade, notas de acompanhamento, prazos e atrasos.
 - **Orçamentos:** peças, mão de obra, quantidades, descontos, impostos, envio, aprovação, recusa, expiração e histórico.
 - **Indicadores:** totais por estado, atrasos e valor de orçamentos aprovados.
-- **Ordens em memória:** aberturas e mudanças de status em uma mesma instância são sincronizadas. A listagem é um retrato somente leitura; solicite outra lista para ver mudanças posteriores.
+- **Ordens em memória:** aberturas, mudanças de status e operações integradas de cadastro e orçamento em uma mesma instância são sincronizadas. A listagem é um retrato somente leitura; solicite outra lista para ver mudanças posteriores.
 - **Exportação CSV:** relatório de ordens com escape de campos e mitigação de injeção de fórmulas.
 
 ## Executar
@@ -24,7 +24,24 @@ dotnet build src/OficinaDigital/OficinaDigital.csproj --configuration Release
 dotnet run --project tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj --configuration Release
 ```
 
-O teste executável usa apenas a biblioteca padrão do .NET; o processo termina com erro caso alguma verificação falhe. O GitHub Actions executa esses comandos em push e pull request.
+O teste executável usa apenas a biblioteca padrão do .NET; o processo termina com erro caso alguma verificação falhe. O GitHub Actions executa esses comandos em push e pull request, além dos testes e do exemplo em uma extração limpa do pacote fonte.
+
+### Pacote fonte para validação local
+
+Com Python 3.10+ e SDK .NET 8, gere e verifique o arquivo versionado:
+
+```bash
+python tools/package_source.py dist/oficina-digital-0.1.1-source.zip
+python tools/verify_source.py
+```
+
+A verificação compara dois arquivos ZIP byte a byte, valida os membros da
+lista explícita, extrai em uma pasta temporária e executa todos os testes e o
+exemplo do consumidor. Não inclui dependências instaladas, arquivos pessoais
+ou binários. A versão anterior pode ser restaurada reconstruindo a biblioteca
+a partir do commit correspondente; não há migração de estado porque é volátil.
+O pacote é para validação pelo mantenedor, não publicação comercial.
+Consulte o [histórico](CHANGELOG.md) e as [medições locais e seus limites](docs/GUIA_DE_VALIDACAO.md).
 
 ## Exemplo de uso
 
@@ -85,7 +102,7 @@ por ID; se nenhum registro corresponder, retorna só o cabeçalho.
 
 ## Regras de negócio
 
-Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
+No agregado `GestaoOficina`, a exclusão de um equipamento referenciado por qualquer ordem (inclusive encerrada) é rejeitada e o cliente vinculado permanece no cadastro. A criação de orçamento via `CriarOrcamento` ou `Orcamentos.Criar` valida a existência e o estado da ordem sob o mesmo lock das transições. Serviços instanciados separadamente continuam sendo componentes autônomos, sem acesso aos vínculos externos. Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
 
 Antes do envio, use `gestao.Orcamentos.AlterarValidade(orcamento.Id, hoje.AddDays(7), hoje)`
 para corrigir o vencimento no mesmo rascunho. A mudança fica no histórico;
@@ -107,7 +124,7 @@ Esta implementação é **em memória**: ao encerrar o processo, os dados são p
 
 ## Privacidade e segurança
 
-Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. Os campos de CSV são escapados e entradas que poderiam ser interpretadas como fórmulas são prefixadas. Não armazene senhas no domínio.
+Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio.
 
 ## Organização
 
@@ -138,9 +155,9 @@ flowchart TD
             csv("Relatório CSV<br/>Gestao.cs · ExportarCsv")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
-        gestao -->|"verifica vínculo do equipamento"| cadastro
+        gestao -->|"protege vínculo e exclusão"| cadastro
         gestao -->|"aplica transições de estado"| ordens
-        gestao -->|"cria e verifica propostas"| orcamentos
+        gestao -->|"valida ordem e proposta sob lock"| orcamentos
         gestao -->|"formata o relatório"| csv
         csv -->|"devolve o CSV ao exemplo"| exemplo
     end
@@ -167,7 +184,7 @@ sem banco ou servidor; o exemplo imprime o CSV no terminal.
 
 ## Licença
 
-Ainda não definida.
+Ainda não definida; a disponibilidade pública do código não autoriza por si só a redistribuição comercial. Nenhuma publicação de pacote foi realizada.
 
 ## Guia para contribuir
 

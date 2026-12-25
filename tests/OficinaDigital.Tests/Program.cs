@@ -1133,6 +1133,87 @@ Testar("alterar validade apenas no rascunho com histórico íntegro", () =>
     Igual(enviado, s.Obter(o.Id));
 });
 
+Testar("cadastro integrado preserva cliente e equipamento referenciados mesmo após entrega", () =>
+{
+    var g = Preparar();
+    var ordem = g.Abrir(1, 1, "Serviço fictício", agora: agora);
+    var registro = g.ObterRegistro(ordem.Id);
+    Lanca<InvalidOperationException>(() => g.Cadastro.ExcluirEquipamento(1));
+    Igual(1, g.Cadastro.ObterEquipamento(registro.EquipamentoId).Id);
+    g.Avancar(ordem.Id, StatusOrdem.EmExecucao, agora);
+    g.Avancar(ordem.Id, StatusOrdem.Pronta, agora);
+    g.Avancar(ordem.Id, StatusOrdem.Entregue, agora);
+    Lanca<InvalidOperationException>(() => g.Cadastro.ExcluirEquipamento(1));
+    Lanca<InvalidOperationException>(() => g.Cadastro.ExcluirCliente(1));
+    Igual(1, g.Cadastro.ObterCliente(registro.ClienteId).Id);
+
+    var cliente = g.Cadastro.CadastrarCliente("Outro fictício", "outro@example.test");
+    var livre = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", "Marca", "Livre");
+    g.Cadastro.ExcluirEquipamento(livre.Id);
+    g.Cadastro.ExcluirCliente(cliente.Id);
+    Igual(1, g.Cadastro.ListarClientes().Count);
+});
+
+Testar("abertura e exclusão concorrentes não deixam ordem órfã", () =>
+{
+    for (var i = 0; i < 50; i++)
+    {
+        var g = Preparar();
+        OrdemServico? ordem = null;
+        var excluido = false;
+        using var inicio = new Barrier(2);
+        Parallel.Invoke(
+            () =>
+            {
+                inicio.SignalAndWait();
+                try { ordem = g.Abrir(1, 1, "Fictícia", agora: agora); }
+                catch (KeyNotFoundException) { }
+            },
+            () =>
+            {
+                inicio.SignalAndWait();
+                try { g.Cadastro.ExcluirEquipamento(1); excluido = true; }
+                catch (InvalidOperationException) { }
+            });
+        Verdadeiro((ordem is not null) != excluido);
+        if (ordem is not null)
+        {
+            Igual(1, g.Cadastro.ObterEquipamento(g.ObterRegistro(ordem.Id).EquipamentoId).Id);
+            Igual(1, g.Buscar().Count);
+        }
+        else Igual(0, g.Buscar().Count);
+    }
+});
+
+Testar("orçamentos integrados validam vínculo também pelo serviço público", () =>
+{
+    var g = Preparar();
+    Lanca<KeyNotFoundException>(() => g.Orcamentos.Criar(99, hoje, hoje, agora));
+    Igual(0, g.Orcamentos.Listar().Count);
+    var encerrada = g.Abrir(1, 1, "Fictícia", agora: agora);
+    g.Avancar(encerrada.Id, StatusOrdem.Cancelada, agora);
+    Lanca<InvalidOperationException>(() => g.Orcamentos.Criar(encerrada.Id, hoje, hoje, agora));
+    var ativa = g.Abrir(1, 1, "Fictícia", agora: agora);
+    var proposta = g.Orcamentos.Criar(ativa.Id, hoje, hoje, agora);
+    Igual(1, proposta.Id);
+    Igual(ativa.Id, proposta.OrdemId);
+    Lanca<InvalidOperationException>(() => g.Avancar(ativa.Id, StatusOrdem.EmExecucao, agora));
+});
+
+Testar("CSV protege marcadores após BOM e variantes de largura inteira", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("\uFEFF =1+1", "ficticio@example.test");
+    var equip = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", "＝1+1", "Marca");
+    var ordem = g.Abrir(cliente.Id, equip.Id, "Fictícia", agora: agora);
+    g.AtribuirTecnico(ordem.Id, "\uFEFF @SUM(A1)", agora);
+    var csv = g.ExportarCsv();
+    Contem(csv, "\"'\uFEFF =1+1\"");
+    Contem(csv, "\"'＝1+1 Marca\"");
+    Contem(csv, "\"'\uFEFF @SUM(A1)\"");
+    Igual("\uFEFF @SUM(A1)", g.ObterRegistro(ordem.Id).Tecnico);
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));

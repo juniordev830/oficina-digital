@@ -65,11 +65,22 @@ public sealed record Equipamento(
 
 public sealed class CadastroOficina
 {
-    private readonly object _gate = new();
+    private readonly object _gate;
+    private readonly Func<int, bool>? _equipamentoReferenciado;
     private readonly Dictionary<int, Cliente> _clientes = new();
     private readonly Dictionary<int, Equipamento> _equipamentos = new();
     private int _proximoCliente = 1;
     private int _proximoEquipamento = 1;
+
+    public CadastroOficina() : this(new object(), null) { }
+
+    // Na gestão integrada, a consulta de referências usa o mesmo lock
+    // da abertura de ordens; o cadastro isolado mantém sua API original.
+    internal CadastroOficina(object gate, Func<int, bool>? equipamentoReferenciado)
+    {
+        _gate = gate;
+        _equipamentoReferenciado = equipamentoReferenciado;
+    }
 
     public Cliente CadastrarCliente(string nome, string email, string? telefone = null,
         DateTimeOffset? agora = null)
@@ -202,8 +213,11 @@ public sealed class CadastroOficina
     {
         lock (_gate)
         {
-            if (!_equipamentos.Remove(id))
+            if (!_equipamentos.ContainsKey(id))
                 throw new KeyNotFoundException($"Equipamento {id} não encontrado.");
+            if (_equipamentoReferenciado?.Invoke(id) == true)
+                throw new InvalidOperationException("Equipamento possui ordens de serviço.");
+            _equipamentos.Remove(id);
         }
     }
 

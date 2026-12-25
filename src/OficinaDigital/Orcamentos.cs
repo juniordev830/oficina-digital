@@ -82,10 +82,19 @@ public sealed record Orcamento(
 
 public sealed class OrcamentosService
 {
-    private readonly object _gate = new();
+    private readonly object _gate;
+    private readonly Action<int>? _validarOrdem;
     private readonly Dictionary<int, Orcamento> _orcamentos = new();
     private int _proximoId = 1;
     private int _proximoItemId = 1;
+
+    public OrcamentosService() : this(new object(), null) { }
+
+    internal OrcamentosService(object gate, Action<int>? validarOrdem)
+    {
+        _gate = gate;
+        _validarOrdem = validarOrdem;
+    }
 
     public Orcamento Criar(int ordemId, DateOnly validoAte, DateOnly hoje,
         DateTimeOffset? agora = null)
@@ -95,6 +104,7 @@ public sealed class OrcamentosService
             throw new ArgumentException("Validade anterior à data atual.", nameof(validoAte));
         lock (_gate)
         {
+            _validarOrdem?.Invoke(ordemId);
             if (_orcamentos.Values.Any(o => o.OrdemId == ordemId &&
                 o.Estado is not (EstadoOrcamento.Recusado or EstadoOrcamento.Expirado or EstadoOrcamento.Retirado)))
                 throw new InvalidOperationException("Já existe orçamento ativo para esta ordem.");

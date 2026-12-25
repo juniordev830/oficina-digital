@@ -25,11 +25,40 @@ dotnet run --project tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj --co
 
 O segundo comando executa os cenários do projeto de testes e termina com código diferente de zero se algum falhar. Use estes mesmos comandos de [CI](../.github/workflows/ci.yml) para validar antes de abrir um PR. Não é necessário iniciar um serviço externo.
 
+## Pacote fonte independente
+
+`python tools/verify_source.py` (Python 3.10+ e SDK .NET 8) compara duas
+gerações do ZIP, abre o arquivo, extrai os membros permitidos e confirma a
+suíte e a saída CSV do exemplo. O pacote não substitui uma licença autoral,
+nem inclui dados reais ou dependências instaladas.
+
 ## Regressões que vale conferir
 
-- Ordens: equipamento do cliente certo, transições permitidas e atrasos contados apenas em ordens não encerradas.
-- Orçamentos: validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
+- Ordens: equipamento do cliente certo, impedir exclusão de equipamento vinculado a ordem inclusive encerrada, disputa concorrente de abertura/exclusão e transições permitidas.
+- Orçamentos: vínculo de ordem válido também no serviço público integrado, validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
 - Históricos: uma edição não altera as notas ou os itens já retornados em uma revisão anterior.
-- Exportação: o relatório mantém o cabeçalho e escapa aspas e delimitadores.
+- Exportação: o relatório mantém cabeçalho, escapa aspas e delimitadores e neutraliza marcadores de fórmula após BOM e variantes de largura inteira.
 
 Use somente clientes, equipamentos e valores fictícios. Para conhecer o fluxo completo, veja o [exemplo no README](../README.md#exemplo-de-uso).
+
+
+## Medição local (25/12/2026)
+
+```bash
+dotnet run --project examples/Benchmark/Benchmark.csproj --configuration Release
+```
+
+SDK .NET 8.0.419, Linux, uma única instância em memória, cliente e equipamento
+fictícios, um aquecimento seguido de três medições por tamanho. Medianas
+observadas, em milissegundos:
+
+| Ordens | Abertura do lote | Listagem pendente | Exportação CSV |
+| ---: | ---: | ---: | ---: |
+| 100 | 0,051 | 0,014 | 0,084 |
+| 1.000 | 0,510 | 0,093 | 0,669 |
+| 5.000 | 3,327 | 0,514 | 1,958 |
+
+A exportação de 5.000 ordens produziu 393.958 bytes UTF-8. A observação não
+inclui persistência, rede, usuários concorrentes ou hardware real de oficina.
+O cadastro e a busca de referências ainda percorrem coleções em memória;
+o agregado usa um lock por instância e não garante escala de produção.
