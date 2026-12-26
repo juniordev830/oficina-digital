@@ -150,7 +150,7 @@ Esta implementação é **em memória**: ao encerrar o processo, os dados são p
 
 ## Privacidade e segurança
 
-Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
+Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. O CSV substitui os controles Unicode de direção bidirecional e os separadores U+2028/U+2029 por espaços antes da proteção de fórmulas. Caracteres de junção, como ZWJ em emojis, permanecem intactos. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
 controle a distribuição e o armazenamento do relatório no aplicativo consumidor.
 Use `gestao.Resumo(agora)` quando só precisar de indicadores agregados sem nomes.
 Não há política de retenção, autenticação, criptografia ou eliminação de dados
@@ -182,7 +182,7 @@ flowchart TD
             orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
         end
         subgraph saida["Consulta e exportação"]
-            csv("Relatório CSV<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
+            csv("Relatório CSV · proteção visual<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
         gestao -->|"protege vínculo e exclusão"| cadastro

@@ -393,7 +393,13 @@ public sealed class GestaoOficina
 
     private static string Csv(string? value)
     {
-        var clean = value ?? "";
+        // Neutraliza controles de direção e separadores Unicode antes
+        // de analisar o prefixo de fórmula, sem alterar dados cadastrados.
+        // Conserva BOM e caracteres de junção, como ZWJ em emojis.
+        var clean = new string((value ?? "").Select(c =>
+            c is '\u061C' or '\u200E' or '\u200F' or
+                >= '\u2028' and <= '\u202E' or >= '\u2066' and <= '\u2069'
+                ? ' ' : c).ToArray());
         foreach (var caractere in clean)
         {
             if ("=+-@＝＋－＠\t\r\n".Contains(caractere))

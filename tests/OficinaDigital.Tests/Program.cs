@@ -1284,6 +1284,30 @@ Testar("CSV protege marcadores após BOM e variantes de largura inteira", () =>
     Igual("\uFEFF @SUM(A1)", g.ObterRegistro(ordem.Id).Tecnico);
 });
 
+Testar("CSV neutraliza controles bidi antes de detectar fórmulas", () =>
+{
+    var g = new GestaoOficina();
+    const string nome = "\u202E=1+1\u202C";
+    const string marca = "\u2066＋1\u2069";
+    const string modelo = "Modelo 👩‍🔧\u2028Fictício";
+    const string tecnico = "\u061C@SUM(A1)\u2029Técnico";
+    var cliente = g.Cadastro.CadastrarCliente(nome, "fixture@example.test");
+    var equip = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", marca, modelo);
+    var ordem = g.Abrir(cliente.Id, equip.Id, "Descrição fictícia", agora: agora);
+    g.AtribuirTecnico(ordem.Id, tecnico, agora);
+    var csv = g.ExportarCsv(StatusOrdem.Aberta);
+    Contem(csv, "\"' =1+1 \"");
+    Contem(csv, "\"' ＋1  Modelo 👩‍🔧 Fictício\"");
+    Contem(csv, "\"' @SUM(A1) Técnico\"");
+    foreach (var controle in new[] { '\u202E', '\u202C', '\u2066', '\u2069', '\u061C', '\u2028', '\u2029' })
+        Verdadeiro(!csv.Contains(controle));
+    Igual(nome, g.Cadastro.ObterCliente(cliente.Id).Nome);
+    Igual(marca, g.Cadastro.ObterEquipamento(equip.Id).Marca);
+    Igual(modelo, g.Cadastro.ObterEquipamento(equip.Id).Modelo);
+    Igual(tecnico, g.ObterRegistro(ordem.Id).Tecnico);
+    Igual(ordem, g.ObterOrdem(ordem.Id));
+});
+
 Testar("busca por técnico explícito vazio falha em vez de devolver toda a oficina", () =>
 {
     var g = new GestaoOficina();
