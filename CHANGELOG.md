@@ -2,6 +2,8 @@
 
 ## Próxima revisão
 
+- Ordens canceladas ou entregues não permitem edição, envio ou decisão de orçamento integrado; retirada e expiração continuam possíveis conforme as regras de validade.
+
 - Buscas explícitas inválidas por clientes e equipamentos geram erro; omitir
   a busca ou usar `null` mantém a listagem sem filtro textual.
 

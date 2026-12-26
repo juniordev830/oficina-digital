@@ -1200,6 +1200,46 @@ Testar("orçamentos integrados validam vínculo também pelo serviço público",
     Lanca<InvalidOperationException>(() => g.Avancar(ativa.Id, StatusOrdem.EmExecucao, agora));
 });
 
+Testar("ordem cancelada não permite editar ou enviar orçamento pendente", () =>
+{
+    var g = Preparar();
+    var ordem = g.Abrir(1, 1, "Fictícia", agora: agora);
+    var proposta = g.Orcamentos.Criar(ordem.Id, hoje, hoje, agora);
+    proposta = g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Peça fictícia", 1, 10, agora);
+    var item = proposta.Itens.Single();
+    g.Avancar(ordem.Id, StatusOrdem.Cancelada, agora);
+    Lanca<InvalidOperationException>(() => g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Outra", 1, 5, agora));
+    Lanca<InvalidOperationException>(() => g.Orcamentos.AlterarItem(proposta.Id, item.Id, TipoItem.Peca, "Corrigida", 2, 10, agora));
+    Lanca<InvalidOperationException>(() => g.Orcamentos.RemoverItem(proposta.Id, item.Id, agora));
+    Lanca<InvalidOperationException>(() => g.Orcamentos.ConfigurarTributos(proposta.Id, 5, 10, agora));
+    Lanca<InvalidOperationException>(() => g.Orcamentos.AlterarValidade(proposta.Id, hoje.AddDays(1), hoje, agora));
+    Lanca<InvalidOperationException>(() => g.Orcamentos.Enviar(proposta.Id, hoje, agora));
+    Igual(proposta, g.Orcamentos.Obter(proposta.Id));
+    Igual(EstadoOrcamento.Expirado, g.Orcamentos.Expirar(proposta.Id, hoje.AddDays(1), agora.AddDays(1)).Estado);
+});
+
+Testar("ordem encerrada impede decisão tardia de orçamento enviado", () =>
+{
+    foreach (var destino in new[] { StatusOrdem.Cancelada, StatusOrdem.Entregue })
+    {
+        var g = Preparar();
+        var ordem = g.Abrir(1, 1, "Fictícia", agora: agora);
+        if (destino == StatusOrdem.Entregue)
+            g.Avancar(ordem.Id, StatusOrdem.EmExecucao, agora);
+        var proposta = g.Orcamentos.Criar(ordem.Id, hoje, hoje, agora);
+        g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Peça fictícia", 1, 10, agora);
+        proposta = g.Orcamentos.Enviar(proposta.Id, hoje, agora);
+        if (destino == StatusOrdem.Entregue)
+            g.Avancar(ordem.Id, StatusOrdem.Pronta, agora);
+        g.Avancar(ordem.Id, destino, agora);
+        Lanca<InvalidOperationException>(() => g.Orcamentos.Decidir(proposta.Id, true, hoje, agora: agora));
+        Lanca<InvalidOperationException>(() => g.Orcamentos.Decidir(proposta.Id, false, hoje, agora: agora));
+        Igual(proposta, g.Orcamentos.Obter(proposta.Id));
+        Igual(0m, g.Resumo(agora).ValorAprovado);
+        Igual(EstadoOrcamento.Retirado, g.Orcamentos.Retirar(proposta.Id, hoje, "Encerrada", agora).Estado);
+    }
+});
+
 Testar("CSV protege marcadores após BOM e variantes de largura inteira", () =>
 {
     var g = new GestaoOficina();
