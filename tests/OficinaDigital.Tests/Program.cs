@@ -964,6 +964,36 @@ Testar("CSV por estado inclui somente as ordens selecionadas sem alterar a ofici
     Igual(completo, g.ExportarCsv());
 });
 
+Testar("CSV operacional omite dados identificáveis e conserva ordem e filtros", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("CLIENTE_FICTICIO", "interno@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "MARCA_FICTICIA", "MODELO_FICTICIO");
+    var aberta = g.Abrir(c.Id, e.Id, "DESCRICAO_INTERNA", PrioridadeOrdem.Alta,
+        agora.AddDays(1), agora);
+    var cancelada = g.Abrir(c.Id, e.Id, "OUTRA_DESCRICAO", agora: agora);
+    g.AtribuirTecnico(aberta.Id, "TECNICO_FICTICIO", agora);
+    g.Anotar(aberta.Id, "AUTOR_FICTICIO", "NOTA_INTERNA", agora);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada, agora);
+    var antes = g.ExportarCsv();
+    var registro = g.ObterRegistro(aberta.Id);
+    var csv = g.ExportarCsvOperacional();
+    var linhas = csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    Igual(3, linhas.Length);
+    Igual("id;status;prioridade;aberta_em;prazo", linhas[0]);
+    Igual($"{aberta.Id};Aberta;Alta;{agora:O};{agora.AddDays(1):O}", linhas[1]);
+    Igual($"{cancelada.Id};Cancelada;Normal;{agora:O};", linhas[2]);
+    foreach (var privado in new[] { "CLIENTE_FICTICIO", "MARCA_FICTICIA", "MODELO_FICTICIO",
+        "TECNICO_FICTICIO", "DESCRICAO_INTERNA", "NOTA_INTERNA", "AUTOR_FICTICIO", "interno@example.test" })
+        Verdadeiro(!csv.Contains(privado, StringComparison.Ordinal));
+    Igual(string.Join(Environment.NewLine, linhas[0], linhas[1]) + Environment.NewLine,
+        g.ExportarCsvOperacional(StatusOrdem.Aberta));
+    Igual(linhas[0] + Environment.NewLine, g.ExportarCsvOperacional(StatusOrdem.Pronta));
+    Lanca<ArgumentOutOfRangeException>(() => g.ExportarCsvOperacional((StatusOrdem)999));
+    Igual(antes, g.ExportarCsv());
+    Igual(registro, g.ObterRegistro(aberta.Id));
+});
+
 Testar("CSV protege fórmulas", () =>
 {
     var g = new GestaoOficina();

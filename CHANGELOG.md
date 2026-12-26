@@ -2,6 +2,9 @@
 
 ## Próxima revisão
 
+- CSV operacional opcional por estado, com ID, estado, prioridade e datas,
+  sem nomes ou detalhes de cadastro; o CSV completo continua compatível.
+
 - Ordens canceladas ou entregues não permitem edição, envio ou decisão de orçamento integrado; retirada e expiração continuam possíveis conforme as regras de validade.
 
 - Buscas explícitas inválidas por clientes e equipamentos geram erro; omitir
