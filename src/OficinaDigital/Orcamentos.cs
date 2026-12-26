@@ -128,10 +128,11 @@ public sealed class OrcamentosService
             ? item : throw new KeyNotFoundException($"Orçamento {id} não encontrado.");
     }
 
-    private static void ExigirRascunho(Orcamento orcamento)
+    private void ExigirRascunho(Orcamento orcamento)
     {
         if (orcamento.Estado != EstadoOrcamento.Rascunho)
             throw new InvalidOperationException("Somente rascunhos podem ser editados.");
+        _validarOrdem?.Invoke(orcamento.OrdemId);
     }
 
     private Orcamento Registrar(Orcamento anterior, Orcamento atualizado,
@@ -252,6 +253,7 @@ public sealed class OrcamentosService
             var atual = ObterInterno(id);
             if (atual.Estado != EstadoOrcamento.Enviado)
                 throw new InvalidOperationException("Orçamento não está enviado.");
+            _validarOrdem?.Invoke(atual.OrdemId);
             if (hoje > atual.ValidoAte)
                 throw new InvalidOperationException("Orçamento vencido.");
             var estado = aprovado ? EstadoOrcamento.Aprovado : EstadoOrcamento.Recusado;
