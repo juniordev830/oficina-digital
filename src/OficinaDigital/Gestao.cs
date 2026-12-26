@@ -418,10 +418,20 @@ public sealed class GestaoOficina
         return MontarCsv(status);
     }
 
-    private string MontarCsv(StatusOrdem? status)
+    /// <summary>Exporta ID, status, prioridade e prazos sem nomes de clientes, equipamentos ou técnicos.</summary>
+    public string ExportarCsvOperacional(StatusOrdem? status = null)
+    {
+        if (status is not null && !Enum.IsDefined(status.Value))
+            throw new ArgumentOutOfRangeException(nameof(status));
+        return MontarCsv(status, operacional: true);
+    }
+
+    private string MontarCsv(StatusOrdem? status, bool operacional = false)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("id;cliente;equipamento;status;prioridade;tecnico;aberta_em;prazo");
+        builder.AppendLine(operacional
+            ? "id;status;prioridade;aberta_em;prazo"
+            : "id;cliente;equipamento;status;prioridade;tecnico;aberta_em;prazo");
         lock (_gate)
         {
             foreach (var ordem in _ordens.Listar().OrderBy(o => o.Id))
@@ -429,7 +439,14 @@ public sealed class GestaoOficina
                 if (status is not null && ordem.Status != status.Value)
                     continue;
                 var registro = _registros[ordem.Id];
-                var campos = new[]
+                var campos = operacional ? new[]
+                {
+                    ordem.Id.ToString(),
+                    ordem.Status.ToString(),
+                    registro.Prioridade.ToString(),
+                    registro.AbertaEm.ToString("O"),
+                    registro.Prazo?.ToString("O") ?? ""
+                } : new[]
                 {
                     ordem.Id.ToString(),
                     Csv(ordem.Cliente),

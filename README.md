@@ -119,6 +119,13 @@ Para exportar apenas as ordens prontas para retirada, use
 por ID; se nenhum registro corresponder, retorna só o cabeçalho.
 `gestao.ExportarCsv()` continua incluindo todas as ordens.
 
+Para acompanhar o fluxo por ID com menos dados pessoais, use
+`gestao.ExportarCsvOperacional()` ou
+`gestao.ExportarCsvOperacional(StatusOrdem.Pronta)`. O relatório contém
+somente ID da ordem, estado, prioridade, abertura e prazo. Exclui nomes,
+equipamentos, técnicos, notas, descrições e dados de contato. IDs e datas
+ainda podem permitir associação a registros internos; não é anonimização.
+
 ## Regras de negócio
 
 No agregado `GestaoOficina`, a exclusão de um equipamento referenciado por qualquer ordem (inclusive encerrada) é rejeitada e o cliente vinculado permanece no cadastro. A criação de orçamento via `CriarOrcamento` ou `Orcamentos.Criar` valida a existência e o estado da ordem sob o mesmo lock das transições. Editar, enviar ou decidir uma proposta integrada também exige ordem ativa: uma ordem cancelada ou entregue não recebe edições, envios ou decisões de orçamento. Propostas pendentes ainda podem ser retiradas ou expirar conforme as regras de validade, preservando o histórico. Serviços instanciados separadamente continuam sendo componentes autônomos, sem acesso aos vínculos externos. Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
@@ -175,7 +182,7 @@ flowchart TD
             orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
         end
         subgraph saida["Consulta e exportação"]
-            csv("Relatório CSV<br/>Gestao.cs · ExportarCsv")
+            csv("Relatório CSV<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
         gestao -->|"protege vínculo e exclusão"| cadastro
