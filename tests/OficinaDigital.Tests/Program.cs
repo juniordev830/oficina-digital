@@ -1232,6 +1232,39 @@ Testar("busca por técnico explícito vazio falha em vez de devolver toda a ofic
     Igual(2, g.Buscar().Count);
 });
 
+Testar("busca de clientes rejeita filtro inválido sem divulgar toda a lista", () =>
+{
+    var cadastro = new CadastroOficina();
+    var a = cadastro.CadastrarCliente("Cliente Exemplo A", "a@example.test");
+    cadastro.CadastrarCliente("Cliente Exemplo B", "b@example.test");
+    Igual(2, cadastro.ListarClientes().Count);
+    Igual(a.Id, cadastro.ListarClientes("  A@EXAMPLE.TEST  ").Single().Id);
+    Igual(0, cadastro.ListarClientes("Inexistente").Count);
+    foreach (var invalido in new[] { "", " ", "\t\r\n", new string('x', 255) })
+        Lanca<ArgumentException>(() => cadastro.ListarClientes(invalido));
+    Igual(2, cadastro.ListarClientes(null).Count);
+});
+
+Testar("busca de equipamentos rejeita filtro inválido mesmo com cliente selecionado", () =>
+{
+    var cadastro = new CadastroOficina();
+    var a = cadastro.CadastrarCliente("Cliente Exemplo A", "a@example.test");
+    var b = cadastro.CadastrarCliente("Cliente Exemplo B", "b@example.test");
+    var equip = cadastro.CadastrarEquipamento(a.Id, "PC", "Marca", "Modelo A");
+    cadastro.CadastrarEquipamento(a.Id, "PC", "Marca", "Modelo B");
+    cadastro.CadastrarEquipamento(b.Id, "PC", "Marca", "Modelo C");
+    Igual(3, cadastro.ListarEquipamentos().Count);
+    Igual(2, cadastro.ListarEquipamentos(a.Id).Count);
+    Igual(equip.Id, cadastro.ListarEquipamentos(busca: "  MODELO A  ").Single().Id);
+    Igual(0, cadastro.ListarEquipamentos(b.Id, "Modelo A").Count);
+    foreach (var invalido in new[] { "", " ", "\t\r\n", new string('x', 121) })
+    {
+        Lanca<ArgumentException>(() => cadastro.ListarEquipamentos(busca: invalido));
+        Lanca<ArgumentException>(() => cadastro.ListarEquipamentos(a.Id, invalido));
+    }
+    Igual(3, cadastro.ListarEquipamentos(busca: null).Count);
+});
+
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");
 if (falhas.Count > 0)
     throw new Exception(string.Join(Environment.NewLine, falhas));

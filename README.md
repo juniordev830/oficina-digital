@@ -78,6 +78,14 @@ vazio, composto apenas por espaços ou maior que 120 caracteres gera erro,
 em vez de ampliar silenciosamente a consulta para todas as ordens. Esse
 filtro evita exposições acidentais, mas **não é autorização de acesso**.
 
+Também nas consultas `Cadastro.ListarClientes(busca)` e
+`Cadastro.ListarEquipamentos(clienteId, busca)`, somente omitir a busca ou usar
+`null` desativa o filtro textual. Uma busca explicitamente vazia ou composta
+por espaços gera erro, assim como termos acima de 254 caracteres para
+clientes (email) ou 120 para equipamentos (modelo). As buscas válidas
+continuam parciais, sem distinção de maiúsculas/minúsculas e com remoção de
+espaços nas pontas, respeitando o cliente selecionado.
+
 Quando uma ordem ainda ativa ficar sem responsável, use
 `gestao.RemoverTecnico(ordem.Id)`. A ordem mantém seu estado e prazo,
 pode receber outro técnico e registra o responsável anterior no histórico.

@@ -2,6 +2,9 @@
 
 ## Próxima revisão
 
+- Buscas explícitas inválidas por clientes e equipamentos geram erro; omitir
+  a busca ou usar `null` mantém a listagem sem filtro textual.
+
 - Um filtro de técnico informado mas vazio/inválido em `GestaoOficina.Buscar`
   gera erro sem ampliar a consulta; `null` continua significando sem filtro.
 - O pacote fonte é criado exclusivamente com permissões privadas em POSIX
