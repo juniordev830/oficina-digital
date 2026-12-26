@@ -134,12 +134,12 @@ public sealed class CadastroOficina
 
     public IReadOnlyList<Cliente> ListarClientes(string? busca = null)
     {
+        var termo = busca is null ? null : Validation.Required(busca, nameof(busca), 254);
         lock (_gate)
         {
             var query = _clientes.Values.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(busca))
+            if (termo is not null)
             {
-                var termo = busca.Trim();
                 query = query.Where(c => c.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)
                     || c.Email.Contains(termo, StringComparison.OrdinalIgnoreCase));
             }
@@ -193,14 +193,14 @@ public sealed class CadastroOficina
     public IReadOnlyList<Equipamento> ListarEquipamentos(int? clienteId = null,
         string? busca = null)
     {
+        var termo = busca is null ? null : Validation.Required(busca, nameof(busca), 120);
         lock (_gate)
         {
             var query = _equipamentos.Values.AsEnumerable();
             if (clienteId is not null)
                 query = query.Where(e => e.ClienteId == clienteId.Value);
-            if (!string.IsNullOrWhiteSpace(busca))
+            if (termo is not null)
             {
-                var termo = busca.Trim();
                 query = query.Where(e => e.Marca.Contains(termo, StringComparison.OrdinalIgnoreCase)
                     || e.Modelo.Contains(termo, StringComparison.OrdinalIgnoreCase)
                     || (e.NumeroSerie?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false));
