@@ -2,6 +2,8 @@
 
 ## Próxima revisão
 
+- CSV neutraliza controles de direção Unicode e separadores de linha/parágrafo antes da proteção de fórmulas, sem alterar os registros.
+
 - CSV operacional opcional por estado, com ID, estado, prioridade e datas,
   sem nomes ou detalhes de cadastro; o CSV completo continua compatível.
 
