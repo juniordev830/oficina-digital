@@ -128,6 +128,13 @@ ainda podem permitir associação a registros internos; não é anonimização.
 
 ## Regras de negócio
 
+Campos textuais obrigatórios rejeitam texto Unicode malformado (UTF-16) e
+valores compostos somente por espaços, controles, marcas de formato ou
+marcas combinantes não espaçadoras. Texto válido, incluindo acentos,
+escritas da direita para a esquerda e emojis com junção, continua aceito.
+A rejeição precede alterações no cadastro e no histórico da gestão. A API
+legada de ordens mantém sua numeração e seus limites anteriores.
+
 No agregado `GestaoOficina`, a exclusão de um equipamento referenciado por qualquer ordem (inclusive encerrada) é rejeitada e o cliente vinculado permanece no cadastro. A criação de orçamento via `CriarOrcamento` ou `Orcamentos.Criar` valida a existência e o estado da ordem sob o mesmo lock das transições. Editar, enviar ou decidir uma proposta integrada também exige ordem ativa: uma ordem cancelada ou entregue não recebe edições, envios ou decisões de orçamento. Propostas pendentes ainda podem ser retiradas ou expirar conforme as regras de validade, preservando o histórico. Serviços instanciados separadamente continuam sendo componentes autônomos, sem acesso aos vínculos externos. Apenas rascunhos podem ter itens ou tributos alterados. Uma ordem com orçamento ativo exige uma proposta aprovada antes do início do serviço. Ordens entregues e canceladas não podem ser reabertas; o histórico é preservado. Movimentos de uma ordem ou orçamento não podem ser registrados com data anterior ao último movimento do próprio histórico; horários que representam o mesmo instante são aceitos. A validade do orçamento é inclusiva. O imposto incide sobre o subtotal já descontado; valores monetários são arredondados para duas casas. Itens, notas e históricos retornados pelos serviços são retratos somente leitura; uma atualização não altera os resultados já retornados.
 
 Antes do envio, use `gestao.Orcamentos.AlterarValidade(orcamento.Id, hoje.AddDays(7), hoje)`

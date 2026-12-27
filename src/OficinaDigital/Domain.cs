@@ -19,10 +19,11 @@ public sealed record OrdemServico(
     public static OrdemServico Abrir(int id, string cliente, string equipamento, string descricao)
     {
         if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
-        if (string.IsNullOrWhiteSpace(cliente)) throw new ArgumentException("Cliente obrigatório.", nameof(cliente));
-        if (string.IsNullOrWhiteSpace(equipamento)) throw new ArgumentException("Equipamento obrigatório.", nameof(equipamento));
-        if (string.IsNullOrWhiteSpace(descricao)) throw new ArgumentException("Descrição obrigatória.", nameof(descricao));
-        return new OrdemServico(id, cliente.Trim(), equipamento.Trim(), descricao.Trim(), StatusOrdem.Aberta);
+        return new OrdemServico(id,
+            Validation.Required(cliente, nameof(cliente), int.MaxValue),
+            Validation.Required(equipamento, nameof(equipamento), int.MaxValue),
+            Validation.Required(descricao, nameof(descricao), int.MaxValue),
+            StatusOrdem.Aberta);
     }
 
     public OrdemServico Avancar(StatusOrdem novoStatus)

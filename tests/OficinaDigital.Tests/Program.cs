@@ -261,6 +261,34 @@ Testar("ordem original rejeita campos vazios", () =>
     Lanca<ArgumentOutOfRangeException>(() => OrdemServico.Abrir(0, "Ana", "PC", "Erro"));
 });
 
+Testar("texto obrigatório invisível ou UTF-16 inválido não altera cadastro ou histórico", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("Pessoa fictícia", "pessoa@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "Tipo", "Marca", "Modelo 👩‍🔧");
+    var o = g.Abrir(c.Id, e.Id, "Descrição fictícia", agora: agora);
+    var antes = g.ObterRegistro(o.Id);
+    var proposta = g.CriarOrcamento(o.Id, hoje, hoje, agora);
+    foreach (var invalido in new[] { "\u200B\u2060", "\u0001\u007F", "\u0301", "Nome\uD800" })
+    {
+        Lanca<ArgumentException>(() => g.Cadastro.CadastrarCliente(invalido, "outro@example.test"));
+        Lanca<ArgumentException>(() => g.Cadastro.AtualizarCliente(c.Id, invalido, c.Email));
+        Lanca<ArgumentException>(() => g.AtribuirTecnico(o.Id, invalido, agora));
+        Lanca<ArgumentException>(() => g.Anotar(o.Id, invalido, "Nota fictícia", agora));
+        Lanca<ArgumentException>(() => g.Abrir(c.Id, e.Id, invalido, agora: agora));
+        Lanca<ArgumentException>(() => OrdemServico.Abrir(1, invalido, "Equipamento", "Descrição"));
+        Lanca<ArgumentException>(() => g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, invalido, 1m, 1m, agora));
+        Igual(proposta, g.Orcamentos.Obter(proposta.Id));
+        Igual(antes, g.ObterRegistro(o.Id));
+        Igual(c, g.Cadastro.ObterCliente(c.Id));
+        Igual(o, g.Buscar().Single());
+    }
+    Igual(2, g.Cadastro.CadastrarCliente("Outra pessoa", "outro@example.test").Id);
+    Igual("Equipe 👩‍🔧", g.AtribuirTecnico(o.Id, "Equipe 👩‍🔧", agora).Tecnico);
+    Igual("A\u0301 العربية", g.Anotar(o.Id, "Pessoa fictícia", "A\u0301 العربية", agora).Notas.Single().Texto);
+    Igual(1, g.Orcamentos.AdicionarItem(proposta.Id, TipoItem.Peca, "Item fictício", 1m, 1m, agora).Itens.Single().Id);
+});
+
 Testar("ordem original permite cancelamento", () =>
 {
     var s = new OficinaService();

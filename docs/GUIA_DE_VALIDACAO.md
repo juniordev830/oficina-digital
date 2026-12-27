@@ -39,6 +39,7 @@ nem inclui dados reais ou dependências instaladas.
 ## Regressões que vale conferir
 
 - Ordens: equipamento do cliente certo, impedir exclusão de equipamento vinculado a ordem inclusive encerrada, disputa concorrente de abertura/exclusão e transições permitidas.
+- Validação textual: rejeitar campos obrigatórios sem conteúdo visível e pares UTF-16 inválidos antes de modificar cadastros, ordens, notas ou propostas. Preservar acentos, escrita RTL e emojis válidos.
 - Orçamentos: vínculo de ordem válido também no serviço público integrado, bloqueio de edição/envio/decisão quando a ordem é encerrada (sem impedir retirada ou expiração), validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
 - Consultas: nome de técnico explicitamente vazio ou inválido não amplia a busca; omitir o filtro mantém a listagem geral. Isso não constitui autorização.
 - Indicadores: conferir as sete contagens de `ResumoOperacional` (inclusive vazio), limites de prazo, exclusão de encerradas do atraso, ausência de valores e dados individuais na serialização e compatibilidade do resumo completo.
