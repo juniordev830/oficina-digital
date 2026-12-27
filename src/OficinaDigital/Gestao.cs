@@ -327,9 +327,9 @@ public sealed class GestaoOficina
     /// <summary>Busca uma parte do nome do equipamento, incluindo ordens encerradas.</summary>
     public IReadOnlyList<OrdemServico> BuscarPorEquipamento(string termo)
     {
-        if (string.IsNullOrWhiteSpace(termo))
-            throw new ArgumentException("Termo de busca obrigatório.", nameof(termo));
-        var texto = termo.Trim();
+        // Compartilha a validação Unicode dos outros filtros, sem alterar
+        // o limite histórico desta consulta por nome composto.
+        var texto = Validation.Required(termo, nameof(termo), int.MaxValue);
         var ordens = _ordens.Listar();
         return Array.AsReadOnly(ordens
             .Where(o => o.Equipamento.Contains(texto, StringComparison.OrdinalIgnoreCase))
