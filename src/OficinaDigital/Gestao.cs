@@ -35,6 +35,16 @@ public sealed record ResumoOficina(
     int Atrasadas,
     decimal ValorAprovado);
 
+/// <summary>Retrato somente de contagens, sem valores monetários nem registros individuais.</summary>
+public sealed record ContagensOficina(
+    int Total,
+    int Abertas,
+    int EmExecucao,
+    int Prontas,
+    int Entregues,
+    int Canceladas,
+    int Atrasadas);
+
 public sealed class GestaoOficina
 {
     private readonly object _gate = new();
@@ -374,21 +384,45 @@ public sealed class GestaoOficina
         }
     }
 
+    /// <summary>Indicadores operacionais sem calcular ou divulgar valores aprovados.</summary>
+    public ContagensOficina ResumoOperacional(DateTimeOffset agora)
+    {
+        lock (_gate) return ContarOrdens(agora);
+    }
+
     public ResumoOficina Resumo(DateTimeOffset agora)
     {
         lock (_gate)
         {
-            var ordens = _ordens.Listar();
-            return new ResumoOficina(
-                ordens.Count,
-                ordens.Count(o => o.Status == StatusOrdem.Aberta),
-                ordens.Count(o => o.Status == StatusOrdem.EmExecucao),
-                ordens.Count(o => o.Status == StatusOrdem.Pronta),
-                ordens.Count(o => o.Status == StatusOrdem.Entregue),
-                ordens.Count(o => o.Status == StatusOrdem.Cancelada),
-                Atrasadas(agora).Count,
+            var resumo = ContarOrdens(agora);
+            return new ResumoOficina(resumo.Total, resumo.Abertas, resumo.EmExecucao,
+                resumo.Prontas, resumo.Entregues, resumo.Canceladas, resumo.Atrasadas,
                 Orcamentos.TotalAprovado());
         }
+    }
+
+    // Chamado sob o lock compartilhado pela gestão.
+    private ContagensOficina ContarOrdens(DateTimeOffset agora)
+    {
+        var ordens = _ordens.Listar();
+        int abertas = 0, emExecucao = 0, prontas = 0, entregues = 0, canceladas = 0, atrasadas = 0;
+        foreach (var ordem in ordens)
+        {
+            switch (ordem.Status)
+            {
+                case StatusOrdem.Aberta: abertas++; break;
+                case StatusOrdem.EmExecucao: emExecucao++; break;
+                case StatusOrdem.Pronta: prontas++; break;
+                case StatusOrdem.Entregue: entregues++; break;
+                case StatusOrdem.Cancelada: canceladas++; break;
+            }
+            if (ordem.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                && _registros[ordem.Id].Prazo is { } prazo && prazo < agora)
+                atrasadas++;
+        }
+
+        return new ContagensOficina(ordens.Count, abertas, emExecucao,
+            prontas, entregues, canceladas, atrasadas);
     }
 
     private static string Csv(string? value)
