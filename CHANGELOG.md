@@ -2,6 +2,8 @@
 
 ## Próxima revisão
 
+- Resumo operacional opcional devolve somente contagens de ordens, sem valores nem registros individuais; o resumo completo mantém sua API.
+
 - CSV neutraliza controles de direção Unicode e separadores de linha/parágrafo antes da proteção de fórmulas, sem alterar os registros.
 
 - CSV operacional opcional por estado, com ID, estado, prioridade e datas,

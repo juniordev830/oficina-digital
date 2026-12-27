@@ -41,6 +41,7 @@ nem inclui dados reais ou dependências instaladas.
 - Ordens: equipamento do cliente certo, impedir exclusão de equipamento vinculado a ordem inclusive encerrada, disputa concorrente de abertura/exclusão e transições permitidas.
 - Orçamentos: vínculo de ordem válido também no serviço público integrado, bloqueio de edição/envio/decisão quando a ordem é encerrada (sem impedir retirada ou expiração), validade inclusiva, aprovação antes de iniciar o serviço quando já há orçamento e arredondamento dos totais.
 - Consultas: nome de técnico explicitamente vazio ou inválido não amplia a busca; omitir o filtro mantém a listagem geral. Isso não constitui autorização.
+- Indicadores: conferir as sete contagens de `ResumoOperacional` (inclusive vazio), limites de prazo, exclusão de encerradas do atraso, ausência de valores e dados individuais na serialização e compatibilidade do resumo completo.
 - Históricos: uma edição não altera as notas ou os itens já retornados em uma revisão anterior.
 - Exportação: o relatório mantém cabeçalho, escapa aspas e delimitadores e neutraliza marcadores de fórmula após BOM e variantes de largura inteira. Controles de direção bidirecional e separadores U+2028/U+2029 são substituídos por espaços antes de verificar fórmulas; a apresentação muda, mas o cadastro permanece intacto. O CSV operacional contém cinco colunas, não inclui nomes ou textos livres, mantém ordem por ID e filtro opcional de estado e não modifica os registros. IDs e datas não são anonimizados.
 

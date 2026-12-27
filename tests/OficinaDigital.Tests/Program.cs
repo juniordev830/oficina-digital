@@ -930,6 +930,36 @@ Testar("gestão resume estados e valores", () =>
     Igual(100m, resumo.ValorAprovado);
 });
 
+Testar("resumo operacional contém somente contagens e preserva a oficina", () =>
+{
+    var g = Preparar();
+    Igual(new ContagensOficina(0, 0, 0, 0, 0, 0, 0), g.ResumoOperacional(agora));
+    var a = g.Abrir(1, 1, "Serviço reservado fictício", prazo: agora.AddDays(1), agora: agora);
+    var b = g.Abrir(1, 1, "Entrega fictícia", prazo: agora, agora: agora);
+    var c = g.Abrir(1, 1, "Cancelada fictícia", prazo: agora, agora: agora);
+    var p = g.CriarOrcamento(a.Id, hoje, hoje, agora);
+    g.Orcamentos.AdicionarItem(p.Id, TipoItem.Peca, "Item fictício", 1, 100m, agora);
+    g.Orcamentos.Enviar(p.Id, hoje, agora);
+    g.Orcamentos.Decidir(p.Id, true, hoje, agora: agora);
+    g.Avancar(b.Id, StatusOrdem.EmExecucao, agora);
+    g.Avancar(b.Id, StatusOrdem.Pronta, agora);
+    g.Avancar(b.Id, StatusOrdem.Entregue, agora);
+    g.Avancar(c.Id, StatusOrdem.Cancelada, agora);
+    var snapshot = g.ObterRegistro(a.Id);
+
+    var resumo = g.ResumoOperacional(agora.AddDays(2));
+    Igual(new ContagensOficina(3, 1, 0, 0, 1, 1, 1), resumo);
+    Igual(0, g.ResumoOperacional(agora.AddDays(1)).Atrasadas);
+    Igual(snapshot, g.ObterRegistro(a.Id));
+    Igual(100m, g.Resumo(agora.AddDays(2)).ValorAprovado);
+    using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(resumo));
+    Verdadeiro(json.RootElement.EnumerateObject().Select(prop => prop.Name).ToHashSet()
+        .SetEquals(new[] { "Total", "Abertas", "EmExecucao", "Prontas", "Entregues", "Canceladas", "Atrasadas" }));
+    g.Avancar(a.Id, StatusOrdem.EmExecucao, agora);
+    Igual(1, resumo.Abertas);
+    Igual(1, g.ResumoOperacional(agora).EmExecucao);
+});
+
 Testar("CSV exporta dados e cabeçalho", () =>
 {
     var g = Preparar();

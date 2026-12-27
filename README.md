@@ -152,7 +152,15 @@ Esta implementação é **em memória**: ao encerrar o processo, os dados são p
 
 Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. O CSV substitui os controles Unicode de direção bidirecional e os separadores U+2028/U+2029 por espaços antes da proteção de fórmulas. Caracteres de junção, como ZWJ em emojis, permanecem intactos. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
 controle a distribuição e o armazenamento do relatório no aplicativo consumidor.
-Use `gestao.Resumo(agora)` quando só precisar de indicadores agregados sem nomes.
+Use `gestao.Resumo(agora)` para indicadores agregados sem nomes, incluindo o
+valor aprovado. Para compartilhar somente números de ordens, use
+`gestao.ResumoOperacional(agora)`: retorna o retrato imutável
+`ContagensOficina`, com sete contagens (total, aberta, em execução, pronta,
+entregue, cancelada e atrasada). Não contém valores, IDs, nomes, prazos
+individuais nem texto livre e não consulta o total dos orçamentos. Atraso
+significa prazo estritamente anterior à referência, exceto ordens encerradas.
+As contagens ainda podem revelar informações sobre a atividade da oficina;
+não são uma forma de autorização ou anonimização.
 Não há política de retenção, autenticação, criptografia ou eliminação de dados
 durável no núcleo; essas responsabilidades pertencem ao aplicativo consumidor.
 
@@ -183,12 +191,14 @@ flowchart TD
         end
         subgraph saida["Consulta e exportação"]
             csv("Relatório CSV · proteção visual<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
+            resumo("Indicadores agregados<br/>Gestao.cs · Resumo / ResumoOperacional")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
         gestao -->|"protege vínculo e exclusão"| cadastro
         gestao -->|"aplica transições de estado"| ordens
         gestao -->|"exige ordem ativa para criar, editar, enviar ou decidir"| orcamentos
         gestao -->|"formata o relatório"| csv
+        gestao -->|"conta estados e atrasos"| resumo
         csv -->|"devolve o CSV ao exemplo"| exemplo
     end
 
@@ -199,7 +209,7 @@ flowchart TD
     class exemplo entrada
     class gestao fluxo
     class cadastro,ordens,orcamentos regra
-    class csv exporta
+    class csv,resumo exporta
     style uso fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style operacao fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
