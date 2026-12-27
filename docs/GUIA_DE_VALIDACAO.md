@@ -32,7 +32,13 @@ gerações do ZIP, abre o arquivo, extrai os membros permitidos e confirma a
 suíte e a saída CSV do exemplo. Também verifica que o ZIP existente não é
 sobrescrito, que novos ZIPs POSIX não permitem acesso a grupo/outros e que
 um arquivo fonte com link físico é rejeitado sem modificar a origem.
-Os controles de ACL do Windows e a proteção do checkout/diretório de saída
+Fixtures determinísticas verificam leitura de exatamente 2 MiB, recusa
+de arquivo acima do limite, crescimento depois da inspeção inicial e uma
+alteração de mesmo tamanho em membro anterior durante a coleta.
+Em cada recusa, as fontes modificadas externamente permanecem intactas e
+nenhum ZIP novo é criado. A comparação de identidade/metadados detecta
+mudanças observáveis, não garante uma captura atômica; não edite o checkout
+enquanto o pacote é criado. Os controles de ACL do Windows e a proteção do checkout/diretório de saída
 dependem do ambiente consumidor. O pacote não substitui uma licença autoral,
 nem inclui dados reais ou dependências instaladas.
 

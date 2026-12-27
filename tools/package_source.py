@@ -6,6 +6,7 @@ from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_SOURCE_BYTES = 2 * 1024 * 1024
 FILES = (
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -31,21 +32,51 @@ FILES = (
 )
 
 
+def fingerprint(info: os.stat_result) -> tuple:
+    """Identity and metadata used to detect observable concurrent edits."""
+    return (
+        info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+        info.st_size, info.st_mtime_ns,
+        # On Windows ctime represents creation time, not metadata changes.
+        info.st_ctime_ns if os.name == "posix" else None,
+    )
+
+
+def source_stat(path: Path, name: str) -> os.stat_result:
+    info = path.lstat()
+    if path.resolve() != path or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"expected a regular source file with one link: {name}")
+    if info.st_size > MAX_SOURCE_BYTES:
+        raise ValueError(f"source file exceeds {MAX_SOURCE_BYTES} bytes: {name}")
+    return info
+
+
 def build(output: Path) -> None:
     contents = []
     for name in sorted(FILES):
         path = ROOT / name
-        if not path.is_file() or path.resolve() != path:
-            raise ValueError(f"expected a regular source file: {name}")
-        # Rejeita também links físicos e verifica o descritor efetivamente
-        # aberto; o checkout e seus diretórios devem estar sob controle local.
+        info = source_stat(path, name)
+        before = fingerprint(info)
+        # Rejeita links e verifica o descritor efetivamente aberto. O checkout
+        # e seus diretórios devem estar sob controle local.
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
         flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         with os.fdopen(os.open(path, flags), "rb") as source:
-            info = os.fstat(source.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError(f"expected a regular source file with one link: {name}")
-            contents.append((name, source.read()))
+            if fingerprint(os.fstat(source.fileno())) != before:
+                raise ValueError(f"source changed before reading: {name}")
+            data = source.read(MAX_SOURCE_BYTES + 1)
+            if len(data) > MAX_SOURCE_BYTES:
+                raise ValueError(f"source file exceeds {MAX_SOURCE_BYTES} bytes: {name}")
+            if fingerprint(os.fstat(source.fileno())) != before or len(data) != info.st_size:
+                raise ValueError(f"source changed during reading: {name}")
+            contents.append((name, data, before))
+
+    # A file collected early may have changed while later members were read.
+    # Recheck the paths before opening the output; this is not a filesystem
+    # transaction and does not replace a trusted, stable checkout.
+    for name, _, before in contents:
+        if fingerprint(source_stat(ROOT / name, name)) != before:
+            raise ValueError(f"source changed during collection: {name}")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive creation also requests private permissions from the first
@@ -53,7 +84,7 @@ def build(output: Path) -> None:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     with os.fdopen(os.open(output, flags, 0o600), "wb") as target:
         with ZipFile(target, mode="w", compression=ZIP_STORED) as archive:
-            for name, data in contents:
+            for name, data, _ in contents:
                 entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16

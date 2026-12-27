@@ -12,9 +12,93 @@ from unittest.mock import patch
 from package_source import FILES, build
 
 
+def verify_changed_source(root: Path) -> None:
+    """Refuse to archive mixed file revisions; use only synthetic fixtures."""
+    root.mkdir()
+    first, second = root / "a.txt", root / "b.txt"
+    first.write_bytes(b"revision-a")
+    second.write_bytes(b"revision-b")
+    before = first.stat()
+    original_open = os.open
+
+    def open_while_changing(path, flags, *args, **kwargs):
+        if path == second:
+            first.write_bytes(b"revision-c")  # same length
+            os.utime(first, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+        return original_open(path, flags, *args, **kwargs)
+
+    output = root / "mixed.zip"
+    with patch("package_source.ROOT", root), patch("package_source.FILES", ("a.txt", "b.txt")), \
+            patch("package_source.os.open", side_effect=open_while_changing):
+        try:
+            build(output)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("source modified during collection was accepted")
+    if output.exists() or first.read_bytes() != b"revision-c":
+        raise RuntimeError("refusal modified source or created an output")
+
+
+def verify_source_bounds(root: Path) -> None:
+    root.mkdir()
+    member = root / "README.md"
+    limit = 2 * 1024 * 1024
+    member.write_bytes(b"x" * limit)
+    with patch("package_source.ROOT", root), patch("package_source.FILES", ("README.md",)):
+        output = root / "limit.zip"
+        build(output)
+        with ZipFile(output) as archive:
+            if len(archive.read("README.md")) != limit:
+                raise RuntimeError("boundary source not preserved")
+        member.write_bytes(b"x" * (limit + 1))
+        blocked = root / "oversized.zip"
+        try:
+            build(blocked)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("oversized source accepted")
+        if blocked.exists() or member.stat().st_size != limit + 1:
+            raise RuntimeError("refusal modified source or created an output")
+
+
+def verify_growing_source(root: Path) -> None:
+    root.mkdir()
+    member = root / "README.md"
+    member.write_bytes(b"original")
+    original_fstat = os.fstat
+    changed = False
+
+    def fstat_while_changing(fd):
+        nonlocal changed
+        info = original_fstat(fd)
+        if not changed:
+            changed = True
+            with member.open("ab") as source:
+                source.write(b"-external-change")
+        return info
+
+    output = root / "growing.zip"
+    with patch("package_source.ROOT", root), patch("package_source.FILES", ("README.md",)), \
+            patch("package_source.os.fstat", side_effect=fstat_while_changing):
+        try:
+            build(output)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("source changed between inspection and read was accepted")
+    if output.exists() or member.read_bytes() != b"original-external-change":
+        raise RuntimeError("refusal modified source or created an output")
+
+
 def main() -> None:
     with TemporaryDirectory() as directory:
-        root = Path(directory)
+        root = Path(directory).resolve()
+        verify_changed_source(root / "changing")
+        verify_source_bounds(root / "bounds")
+        verify_growing_source(root / "growing")
+        print("Source guards: collection changes, read changes and size limit verified")
         first, second = root / "first.zip", root / "second.zip"
         # Make the permission regression independent of the caller's umask.
         previous_umask = os.umask(0o022) if os.name == "posix" else None

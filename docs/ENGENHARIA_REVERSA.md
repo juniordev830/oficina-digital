@@ -4,7 +4,7 @@
 
 Ordens de serviço, cadastro e orçamentos de assistência técnica. Domain.cs mantém a ordem e seu estado. Cadastro.cs conecta cliente e equipamento, Gestao.cs acompanha registros e Orcamentos.cs encapsula a aprovação de propostas. Na gestão integrada, cadastro, ordem e orçamento são coordenados pelo mesmo lock de agregado; a exclusão de equipamento observa referências no histórico de ordens e a criação, edição, envio e decisão de proposta verificam a ordem existente e não encerrada. Retirada e expiração ainda permitem encerrar propostas pendentes de acordo com a validade. Os serviços isolados mantêm locks próprios.
 
-**Tecnologias identificadas** · C#, .NET 8.
+**Tecnologias identificadas** · C#, .NET 8; Python 3 no empacotamento e verificação locais.
 
 **Revisão de referência** · `6441f76ca0fc`.
 
@@ -16,6 +16,8 @@ Ordens de serviço, cadastro e orçamentos de assistência técnica. Domain.cs m
 | [src/OficinaDigital/Domain.cs](../src/OficinaDigital/Domain.cs) | Implementação | `OficinaDigital`, `StatusOrdem`, `OrdemServico`, `OficinaService`, `Abrir`, `Avancar`, `AbrirOrdem`, `AtualizarStatus`, `Listar` |
 | [src/OficinaDigital/Gestao.cs](../src/OficinaDigital/Gestao.cs) | Implementação | `OficinaDigital`, `PrioridadeOrdem`, `RegistroOrdem`, `NotaOrdem`, `MovimentoOrdem`, `ResumoOficina`, `GestaoOficina`, `Abrir`, `ObterOrdem` |
 | [src/OficinaDigital/Orcamentos.cs](../src/OficinaDigital/Orcamentos.cs) | Implementação | `OficinaDigital`, `EstadoOrcamento`, `TipoItem`, `ItemOrcamento`, `TotaisOrcamento`, `EventoOrcamento`, `Orcamento`, `OrcamentosService`, `ExigirRascunho` |
+| [tools/package_source.py](../tools/package_source.py) | Empacotamento fonte | `source_stat`, `fingerprint`, `build` |
+| [tools/verify_source.py](../tools/verify_source.py) | Verificação de distribuição | `verify_changed_source`, `verify_source_bounds`, `verify_growing_source` |
 
 ## Configuração e referências
 

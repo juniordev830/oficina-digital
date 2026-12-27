@@ -2,6 +2,10 @@
 
 ## Próxima revisão
 
+- O pacote fonte limita cada membro a 2 MiB e recusa alterações detectáveis
+  antes, durante ou ao final da coleta, preservando as fontes e sem iniciar
+  um ZIP misto. Regressões com fixtures fictícias validam os limites.
+
 - CSV neutraliza controles de terminal antes da proteção de fórmulas, sem modificar dados originais. Tabulação e CR/LF mantêm o escape existente.
 
 - Resumo operacional opcional devolve somente contagens de ordens, sem valores nem registros individuais; o resumo completo mantém sua API.
