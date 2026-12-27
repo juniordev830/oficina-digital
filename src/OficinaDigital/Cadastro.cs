@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Text;
 
 namespace OficinaDigital;
 
@@ -11,6 +13,23 @@ internal static class Validation
         var clean = value.Trim();
         if (clean.Length > maximum)
             throw new ArgumentException($"{name} excede {maximum} caracteres.", name);
+        // Decode explicitly: EnumerateRunes alone replaces malformed UTF-16,
+        // which could silently change identities in an export.
+        var remaining = clean.AsSpan();
+        var meaningful = false;
+        while (!remaining.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(remaining, out var rune, out var consumed) != OperationStatus.Done)
+                throw new ArgumentException($"{name} contém texto Unicode inválido.", name);
+            var category = Rune.GetUnicodeCategory(rune);
+            if (!Rune.IsWhiteSpace(rune) && category is not
+                (UnicodeCategory.Control or UnicodeCategory.Format or
+                 UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark))
+                meaningful = true;
+            remaining = remaining[consumed..];
+        }
+        if (!meaningful)
+            throw new ArgumentException($"{name} obrigatório.", name);
         return clean;
     }
 
