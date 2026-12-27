@@ -2,6 +2,8 @@
 
 ## Próxima revisão
 
+- CSV neutraliza controles de terminal antes da proteção de fórmulas, sem modificar dados originais. Tabulação e CR/LF mantêm o escape existente.
+
 - Resumo operacional opcional devolve somente contagens de ordens, sem valores nem registros individuais; o resumo completo mantém sua API.
 
 - CSV neutraliza controles de direção Unicode e separadores de linha/parágrafo antes da proteção de fórmulas, sem alterar os registros.

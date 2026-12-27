@@ -1338,6 +1338,30 @@ Testar("CSV neutraliza controles bidi antes de detectar fórmulas", () =>
     Igual(ordem, g.ObterOrdem(ordem.Id));
 });
 
+Testar("CSV neutraliza controles de terminal antes de proteger fórmulas", () =>
+{
+    var g = new GestaoOficina();
+    const string nome = "\u001B=1+1\u007F";
+    const string marca = "\u0000＋1";
+    const string modelo = "Modelo\u0085Fictício";
+    const string tecnico = "Equipe\u0007 👩‍🔧";
+    var cliente = g.Cadastro.CadastrarCliente(nome, "controle@example.test");
+    var equip = g.Cadastro.CadastrarEquipamento(cliente.Id, "PC", marca, modelo);
+    var ordem = g.Abrir(cliente.Id, equip.Id, "Descrição fictícia", agora: agora);
+    g.AtribuirTecnico(ordem.Id, tecnico, agora);
+    var csv = g.ExportarCsv();
+    Contem(csv, "\"' =1+1 \"");
+    Contem(csv, "\"' ＋1 Modelo Fictício\"");
+    Contem(csv, "\"Equipe  👩‍🔧\"");
+    foreach (var controle in new[] { '\u001B', '\u007F', '\u0000', '\u0085', '\u0007' })
+        Verdadeiro(!csv.Contains(controle));
+    Igual(nome, g.Cadastro.ObterCliente(cliente.Id).Nome);
+    Igual(marca, g.Cadastro.ObterEquipamento(equip.Id).Marca);
+    Igual(modelo, g.Cadastro.ObterEquipamento(equip.Id).Modelo);
+    Igual(tecnico, g.ObterRegistro(ordem.Id).Tecnico);
+    Igual(ordem, g.ObterOrdem(ordem.Id));
+});
+
 Testar("busca por técnico explícito vazio falha em vez de devolver toda a oficina", () =>
 {
     var g = new GestaoOficina();

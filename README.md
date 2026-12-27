@@ -150,7 +150,7 @@ Esta implementação é **em memória**: ao encerrar o processo, os dados são p
 
 ## Privacidade e segurança
 
-Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. O CSV substitui os controles Unicode de direção bidirecional e os separadores U+2028/U+2029 por espaços antes da proteção de fórmulas. Caracteres de junção, como ZWJ em emojis, permanecem intactos. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
+Use dados fictícios durante desenvolvimento e testes. Não envie informações pessoais reais ou credenciais ao repositório. O CSV substitui controles de terminal C0/C1 e DEL (exceto tabulação, CR e LF, que mantêm o escape existente), controles Unicode de direção bidirecional e separadores U+2028/U+2029 por espaços antes da proteção de fórmulas. Caracteres de junção, como ZWJ em emojis, permanecem intactos. Os campos de CSV são escapados e marcadores de fórmula (inclusive após BOM, espaços e variantes de largura inteira) são prefixados por apóstrofo, sem alterar os dados cadastrados. A proteção reduz o risco, mas não garante o comportamento de todos os importadores; dados não confiáveis devem ser importados como texto. Não armazene senhas no domínio. O CSV contém nomes de clientes e técnicos;
 controle a distribuição e o armazenamento do relatório no aplicativo consumidor.
 Use `gestao.Resumo(agora)` para indicadores agregados sem nomes, incluindo o
 valor aprovado. Para compartilhar somente números de ordens, use
@@ -190,7 +190,7 @@ flowchart TD
             orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
         end
         subgraph saida["Consulta e exportação"]
-            csv("Relatório CSV · proteção visual<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
+            csv("Relatório CSV · proteção visual/terminal<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
             resumo("Indicadores agregados<br/>Gestao.cs · Resumo / ResumoOperacional")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
