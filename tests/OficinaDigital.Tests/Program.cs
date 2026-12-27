@@ -940,6 +940,29 @@ Testar("busca parcial por equipamento inclui ordens encerradas e preserva o retr
     Lanca<ArgumentException>(() => g.BuscarPorEquipamento("  "));
 });
 
+Testar("busca de ordens por equipamento rejeita termos sem conteúdo visível ou Unicode inválido", () =>
+{
+    var g = new GestaoOficina();
+    var cliente = g.Cadastro.CadastrarCliente("Cliente Fictício", "pesquisa@example.test");
+    var equipamento = g.Cadastro.CadastrarEquipamento(
+        cliente.Id, "PC", "Marca\u202E", "Modelo Á 👩‍🔧");
+    var ordem = g.Abrir(cliente.Id, equipamento.Id, "Descrição fictícia", agora: agora);
+    g.Avancar(ordem.Id, StatusOrdem.Cancelada, agora);
+    var registro = g.ObterRegistro(ordem.Id);
+    var ordemAntes = g.ObterOrdem(ordem.Id);
+
+    foreach (var invalido in new[] { "", "  ", "\t\r\n", "\u202E", "\u200D",
+        "\u0301", "\u0000", "\uD800", "Modelo\uD800", "Modelo\uDC00" })
+        Lanca<ArgumentException>(() => g.BuscarPorEquipamento(invalido));
+
+    Igual(ordem.Id, g.BuscarPorEquipamento("  modelo á  ").Single().Id);
+    Igual(ordem.Id, g.BuscarPorEquipamento("👩‍🔧").Single().Id);
+    Igual(0, g.BuscarPorEquipamento(new string('X', 202)).Count);
+    Igual(registro, g.ObterRegistro(ordem.Id));
+    Igual(ordemAntes, g.ObterOrdem(ordem.Id));
+    Igual(equipamento, g.Cadastro.ObterEquipamento(equipamento.Id));
+});
+
 Testar("gestão resume estados e valores", () =>
 {
     var g = Preparar();

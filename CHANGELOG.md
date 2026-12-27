@@ -2,6 +2,9 @@
 
 ## Próxima revisão
 
+- Busca de ordens por equipamento rejeita termos sem conteúdo visível ou
+  UTF-16 malformado, mantendo a pesquisa parcial e as ordens encerradas.
+
 - O pacote fonte limita cada membro a 2 MiB e recusa alterações detectáveis
   antes, durante ou ao final da coleta, preservando as fontes e sem iniciar
   um ZIP misto. Regressões com fixtures fictícias validam os limites.

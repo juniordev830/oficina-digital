@@ -70,8 +70,10 @@ horário de execução. O exemplo não grava dados nem precisa de banco.
 Para organizar a retirada e a execução, `gestao.ListarPendentes()` lista primeiro as ordens prontas,
 depois as em execução e por fim as abertas, ordenadas por ID dentro de cada estado.
 `gestao.BuscarPorEquipamento("Latitude")` busca parte do nome do equipamento sem diferenciar
-maiúsculas de minúsculas, incluindo ordens encerradas. As duas consultas retornam retratos
-somente leitura, sem alterar as ordens.
+maiúsculas de minúsculas, incluindo ordens encerradas. A busca rejeita termos
+sem conteúdo visível (inclusive controles, marcas isoladas e espaços) ou com
+UTF-16 malformado, sem alterar a compatibilidade dos termos válidos. As duas
+consultas retornam retratos somente leitura, sem alterar as ordens.
 
 As listagens de clientes, equipamentos, garantias, ordens e orçamentos também
 retornam coleções somente leitura. Para ver mudanças feitas depois da
@@ -199,6 +201,7 @@ flowchart TD
         end
         subgraph dominio["Regras e dados em memória"]
             cadastro("Clientes e equipamentos<br/>Cadastro.cs · CadastroOficina")
+            validacao("Validação de conteúdo e Unicode<br/>Cadastro.cs · Validation.Required")
             ordens("Ciclo da ordem<br/>Domain.cs · OficinaService")
             orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
         end
@@ -208,6 +211,8 @@ flowchart TD
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
         gestao -->|"protege vínculo e exclusão"| cadastro
+        gestao -->|"valida termos de consulta"| validacao
+        cadastro -->|"valida campos e filtros"| validacao
         gestao -->|"aplica transições de estado"| ordens
         gestao -->|"exige ordem ativa para criar, editar, enviar ou decidir"| orcamentos
         gestao -->|"formata o relatório"| csv
@@ -221,7 +226,7 @@ flowchart TD
     classDef exporta fill:#F7DFE8,stroke:#9B6280,color:#43243A
     class exemplo entrada
     class gestao fluxo
-    class cadastro,ordens,orcamentos regra
+    class cadastro,ordens,orcamentos,validacao regra
     class csv,resumo exporta
     style uso fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style operacao fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12

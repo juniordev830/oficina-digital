@@ -2,7 +2,7 @@
 
 ## Objetivo e fluxo
 
-Ordens de serviço, cadastro e orçamentos de assistência técnica. Domain.cs mantém a ordem e seu estado. Cadastro.cs conecta cliente e equipamento, Gestao.cs acompanha registros e Orcamentos.cs encapsula a aprovação de propostas. Na gestão integrada, cadastro, ordem e orçamento são coordenados pelo mesmo lock de agregado; a exclusão de equipamento observa referências no histórico de ordens e a criação, edição, envio e decisão de proposta verificam a ordem existente e não encerrada. Retirada e expiração ainda permitem encerrar propostas pendentes de acordo com a validade. Os serviços isolados mantêm locks próprios.
+Ordens de serviço, cadastro e orçamentos de assistência técnica. Domain.cs mantém a ordem e seu estado. Cadastro.cs conecta cliente e equipamento, Gestao.cs acompanha registros e Orcamentos.cs encapsula a aprovação de propostas. Na gestão integrada, cadastro, ordem e orçamento são coordenados pelo mesmo lock de agregado; a exclusão de equipamento observa referências no histórico de ordens e a criação, edição, envio e decisão de proposta verificam a ordem existente e não encerrada. Retirada e expiração ainda permitem encerrar propostas pendentes de acordo com a validade. Os serviços isolados mantêm locks próprios. A busca parcial por equipamento nas ordens compartilha a validação Unicode de filtros com o cadastro e não modifica os registros.
 
 **Tecnologias identificadas** · C#, .NET 8; Python 3 no empacotamento e verificação locais.
 
