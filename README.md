@@ -39,9 +39,15 @@ A verificação compara dois arquivos ZIP byte a byte, valida os membros da
 lista explícita, extrai em uma pasta temporária e executa todos os testes e o
 exemplo do consumidor. Não inclui dependências instaladas, arquivos pessoais
 ou binários. O empacotador recusa arquivos fonte com links simbólicos ou
-físicos e cria o ZIP de forma exclusiva (sem sobrescrever), com permissões
-privadas desde a abertura em POSIX (0600 ou mais restritas). Use checkout e
-diretório de saída confiáveis; em Windows a proteção por ACL cabe ao ambiente.
+físicos e limita a leitura de cada membro a 2 MiB (2.097.152 bytes).
+Ele compara identidade, tamanho e metadados antes/depois da leitura e
+reconfere os caminhos de toda a lista antes de criar o ZIP. Se detectar
+alterações durante a coleta, recusa o pacote sem tocar nas fontes. Isso
+não constitui uma transação do sistema de arquivos e não impede toda
+corrida; mantenha o checkout estável. O ZIP é criado de forma exclusiva
+(sem sobrescrever), com permissões privadas desde a abertura em POSIX
+(0600 ou mais restritas). Use checkout e diretório de saída confiáveis;
+em Windows a proteção por ACL cabe ao ambiente.
 A versão anterior pode ser restaurada reconstruindo a biblioteca
 a partir do commit correspondente; não há migração de estado porque é volátil.
 O pacote é para validação pelo mantenedor, não publicação comercial.
@@ -223,6 +229,21 @@ flowchart TD
     style saida fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
+
+### Fluxo de distribuição local
+
+```mermaid
+flowchart LR
+    fonte["Lista explícita de fontes<br/>tools/package_source.py"] --> leitura["Leitura limitada<br/>2 MiB por arquivo"]
+    leitura --> conferir["Identidade e metadados<br/>antes, depois e ao final"]
+    conferir -->|"sem alteração detectada"| zip["ZIP exclusivo<br/>determinístico"]
+    conferir -->|"alteração detectada"| erro["Recusa<br/>sem criar ZIP"]
+    zip --> validar["tools/verify_source.py<br/>duas gerações + extração"]
+    validar --> testes["Testes e exemplo<br/>.NET 8"]
+```
+
+Este fluxo é tooling de validação separado do núcleo em memória; não publica
+artefatos nem substitui controle de acesso no checkout.
 
 No código: [exemplo](examples/PrimeiraOrdem/Program.cs), [gestão e CSV](src/OficinaDigital/Gestao.cs),
 [cadastro](src/OficinaDigital/Cadastro.cs), [ordens](src/OficinaDigital/Domain.cs)
