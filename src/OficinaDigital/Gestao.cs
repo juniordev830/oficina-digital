@@ -45,6 +45,25 @@ public sealed record ContagensOficina(
     int Canceladas,
     int Atrasadas);
 
+/// <summary>Contagens de ordens ativas por prioridade, sem dados individuais.</summary>
+public sealed record CargaPorPrioridade(
+    PrioridadeOrdem Prioridade,
+    int Total,
+    int Atrasadas,
+    int NaJanela,
+    int AposJanela,
+    int SemPrazo,
+    int SemTecnico);
+
+/// <summary>Contagens de ordens encerradas em um intervalo, sem detalhes individuais.</summary>
+public sealed record EncerramentosOficina(
+    int Total, int Entregues, int Canceladas,
+    int EntreguesNoPrazo, int EntreguesAtrasadas, int EntreguesSemPrazo);
+
+/// <summary>Duração decorrida entre abertura e entrega efetiva; nulos quando não há entregas.</summary>
+public sealed record TempoEntregaOficina(
+    int Total, TimeSpan? Menor, TimeSpan? Maior, TimeSpan? Media);
+
 public sealed class GestaoOficina
 {
     private readonly object _gate = new();
@@ -381,6 +400,112 @@ public sealed class GestaoOficina
                 .OrderBy(o => _registros[o.Id].Prazo)
                 .ThenBy(o => o.Id)
                 .ToArray());
+        }
+    }
+
+    /// <summary>Planeja a carga ativa por prioridade, da urgente à baixa.</summary>
+    /// <remarks>Os limites da janela são inclusivos; a contagem sem técnico
+    /// pode sobrepor qualquer faixa de prazo. Não altera as ordens.</remarks>
+    public IReadOnlyList<CargaPorPrioridade> PlanejarCarga(
+        DateTimeOffset inicio, DateTimeOffset fim)
+    {
+        if (fim < inicio)
+            throw new ArgumentException("Fim anterior ao início do intervalo.", nameof(fim));
+
+        lock (_gate)
+        {
+            var prioridades = Enum.GetValues<PrioridadeOrdem>().OrderDescending().ToArray();
+            var contagens = prioridades.ToDictionary(p => p,
+                p => new CargaPorPrioridade(p, 0, 0, 0, 0, 0, 0));
+            foreach (var ordem in _ordens.Listar())
+            {
+                if (ordem.Status is StatusOrdem.Entregue or StatusOrdem.Cancelada)
+                    continue;
+
+                var registro = _registros[ordem.Id];
+                var atual = contagens[registro.Prioridade];
+                var prazo = registro.Prazo;
+                contagens[registro.Prioridade] = atual with
+                {
+                    Total = atual.Total + 1,
+                    Atrasadas = atual.Atrasadas + (prazo < inicio ? 1 : 0),
+                    NaJanela = atual.NaJanela + (prazo >= inicio && prazo <= fim ? 1 : 0),
+                    AposJanela = atual.AposJanela + (prazo > fim ? 1 : 0),
+                    SemPrazo = atual.SemPrazo + (prazo is null ? 1 : 0),
+                    SemTecnico = atual.SemTecnico + (registro.Tecnico is null ? 1 : 0)
+                };
+            }
+            return Array.AsReadOnly(prioridades.Select(p => contagens[p]).ToArray());
+        }
+    }
+
+    /// <summary>Conta encerramentos pelo instante efetivo da transição, em intervalo inclusivo.</summary>
+    /// <remarks>A pontualidade usa o prazo vigente no encerramento (imutável após
+    /// entrega). Cancelamentos não entram nas faixas de pontualidade.</remarks>
+    public EncerramentosOficina ResumoEncerramentos(DateTimeOffset inicio, DateTimeOffset fim)
+    {
+        if (fim < inicio)
+            throw new ArgumentException("Fim anterior ao início do intervalo.", nameof(fim));
+        lock (_gate)
+        {
+            int entregues = 0, canceladas = 0, noPrazo = 0, atrasadas = 0, semPrazo = 0;
+            foreach (var ordem in _ordens.Listar())
+            {
+                if (ordem.Status is not (StatusOrdem.Entregue or StatusOrdem.Cancelada))
+                    continue;
+                var registro = _registros[ordem.Id];
+                // Notas podem ser acrescentadas após o encerramento.
+                var encerradaEm = registro.Historico.Last(m => m.Evento == "StatusAlterado").Quando;
+                if (encerradaEm < inicio || encerradaEm > fim)
+                    continue;
+                if (ordem.Status == StatusOrdem.Cancelada)
+                {
+                    canceladas++;
+                    continue;
+                }
+                entregues++;
+                if (registro.Prazo is not { } prazo)
+                    semPrazo++;
+                else if (encerradaEm <= prazo)
+                    noPrazo++;
+                else
+                    atrasadas++;
+            }
+            return new EncerramentosOficina(entregues + canceladas, entregues, canceladas,
+                noPrazo, atrasadas, semPrazo);
+        }
+    }
+
+    /// <summary>Tempo decorrido das entregas efetivas em intervalo inclusivo, sem dados individuais.</summary>
+    /// <remarks>Não mede horas trabalhadas. A média descarta frações de tick;
+    /// sem entregas, as três durações são nulas. Cancelamentos não entram no cálculo.</remarks>
+    public TempoEntregaOficina ResumoTempoEntrega(DateTimeOffset inicio, DateTimeOffset fim)
+    {
+        if (fim < inicio)
+            throw new ArgumentException("Fim anterior ao início do intervalo.", nameof(fim));
+        lock (_gate)
+        {
+            var total = 0;
+            long menor = long.MaxValue, maior = 0;
+            decimal soma = 0;
+            foreach (var ordem in _ordens.Listar())
+            {
+                if (ordem.Status != StatusOrdem.Entregue)
+                    continue;
+                var registro = _registros[ordem.Id];
+                var entregueEm = registro.Historico.Last(m => m.Evento == "StatusAlterado").Quando;
+                if (entregueEm < inicio || entregueEm > fim)
+                    continue;
+                var ticks = (entregueEm - registro.AbertaEm).Ticks;
+                total++;
+                menor = Math.Min(menor, ticks);
+                maior = Math.Max(maior, ticks);
+                soma += ticks;
+            }
+            return total == 0
+                ? new TempoEntregaOficina(0, null, null, null)
+                : new TempoEntregaOficina(total, TimeSpan.FromTicks(menor),
+                    TimeSpan.FromTicks(maior), TimeSpan.FromTicks((long)(soma / total)));
         }
     }
 

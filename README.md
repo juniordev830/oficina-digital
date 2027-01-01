@@ -44,9 +44,12 @@ Ele compara identidade, tamanho e metadados antes/depois da leitura e
 reconfere os caminhos de toda a lista antes de criar o ZIP. Se detectar
 alterações durante a coleta, recusa o pacote sem tocar nas fontes. Isso
 não constitui uma transação do sistema de arquivos e não impede toda
-corrida; mantenha o checkout estável. O ZIP é criado de forma exclusiva
-(sem sobrescrever), com permissões privadas desde a abertura em POSIX
-(0600 ou mais restritas). Use checkout e diretório de saída confiáveis;
+corrida; mantenha o checkout estável. O ZIP é montado em temporário privado, com CRC verificado, e as fontes
+são reconferidas antes da publicação exclusiva por hardlink (sem sobrescrever).
+Uma falha remove o temporário sem publicar arquivo incompleto. O filesystem
+de destino deve suportar hardlinks. Em POSIX, as permissões são 0600 ou mais
+restritas desde a criação. Para conferir somente o pacote, sem SDK .NET,
+execute `python tools/verify_source.py --package-only`. Use checkout e diretório de saída confiáveis;
 em Windows a proteção por ACL cabe ao ambiente.
 A versão anterior pode ser restaurada reconstruindo a biblioteca
 a partir do commit correspondente; não há migração de estado porque é volátil.
@@ -134,6 +137,36 @@ somente ID da ordem, estado, prioridade, abertura e prazo. Exclui nomes,
 equipamentos, técnicos, notas, descrições e dados de contato. IDs e datas
 ainda podem permitir associação a registros internos; não é anonimização.
 
+Para planejar a distribuição da equipe sem compartilhar dados individuais,
+use `gestao.PlanejarCarga(inicio, fim)`. A consulta devolve quatro linhas
+imutáveis, da prioridade urgente à baixa, inclusive prioridades sem ordens.
+Considera somente ordens abertas, em execução e prontas. Em cada prioridade,
+o total se divide entre atrasadas (prazo anterior ao início), na janela
+(ambos os limites inclusivos), após a janela e sem prazo. A contagem sem técnico
+é independente dessas faixas e pode se sobrepor a elas. Um intervalo invertido
+gera erro; instantes equivalentes em fusos distintos são comparados como o
+mesmo instante. A consulta não altera as ordens e não inclui nomes, IDs,
+valores ou datas individuais; contagens ainda podem revelar atividade da oficina.
+
+Para acompanhar as entregas e cancelamentos de um período, use
+`gestao.ResumoEncerramentos(inicio, fim)`. O resultado inclui o total de
+encerramentos, entregas, cancelamentos e três contagens exclusivas de entregas:
+no prazo (inclusive no instante exato do prazo), atrasadas e sem prazo.
+O intervalo é inclusivo, usa o instante real de transição ao estado terminal
+e compara instantes independentemente do fuso. Notas posteriores não alteram
+a data de encerramento. Cancelamentos não contam como entregas atrasadas.
+O resultado não expõe IDs, nomes, textos, prazos individuais nem valores;
+as contagens ainda podem revelar atividade da oficina. A consulta rejeita
+intervalos invertidos e não altera os registros.
+
+Para acompanhar o tempo decorrido de entrega, use
+`gestao.ResumoTempoEntrega(inicio, fim)`: retorna quantidade de entregas,
+menor, maior e média das durações entre abertura e transição efetiva de entrega,
+com limites inclusivos e sem nomes, identificadores ou datas individuais. A
+média descarta frações de tick (100 ns); quando não há entregas, as durações
+são nulas. Não inclui cancelamentos nem mede horas trabalhadas, tampouco
+garante anonimização por si só.
+
 ## Regras de negócio
 
 Campos textuais obrigatórios rejeitam texto Unicode malformado (UTF-16) e
@@ -161,7 +194,7 @@ serviço. Veja os [critérios](docs/specs/retirar-orcamento-enviado.md).
 
 ## Limitações conhecidas
 
-Esta implementação é **em memória**: ao encerrar o processo, os dados são perdidos. Não possui API HTTP, autenticação, banco de dados, interface gráfica ou emissão de documentos fiscais. O CSV é uma exportação de relatório, **não** um backup restaurável. O validador de email cobre formato básico, não verifica a existência do domínio. O serviço não é um substituto para um ERP de produção.
+Esta implementação é **em memória**: ao encerrar o processo, os dados são perdidos. Não possui API HTTP, autenticação, banco de dados, interface gráfica ou emissão de documentos fiscais. O CSV é uma exportação de relatório, **não** um backup restaurável. O validador de email cobre formato básico, não verifica a existência do domínio. Espaços internos e caracteres Unicode de controle ou formatação, inclusive invisíveis e bidirecionais, são recusados tanto no cadastro quanto na edição: não podem criar endereços visualmente ambíguos. O serviço não é um substituto para um ERP de produção.
 
 ## Privacidade e segurança
 
@@ -201,13 +234,13 @@ flowchart TD
         end
         subgraph dominio["Regras e dados em memória"]
             cadastro("Clientes e equipamentos<br/>Cadastro.cs · CadastroOficina")
-            validacao("Validação de conteúdo e Unicode<br/>Cadastro.cs · Validation.Required")
+            validacao("Validação de conteúdo, Unicode e email sem formatação<br/>Cadastro.cs · Validation")
             ordens("Ciclo da ordem<br/>Domain.cs · OficinaService")
             orcamentos("Itens, valores e aprovação<br/>Orcamentos.cs · OrcamentosService")
         end
         subgraph saida["Consulta e exportação"]
             csv("Relatório CSV · proteção visual/terminal<br/>Gestao.cs · ExportarCsv / ExportarCsvOperacional")
-            resumo("Indicadores agregados<br/>Gestao.cs · Resumo / ResumoOperacional")
+            resumo("Indicadores agregados<br/>Gestao.cs · Resumo / ResumoOperacional / PlanejarCarga / ResumoEncerramentos / ResumoTempoEntrega")
         end
         exemplo -->|"abre e acompanha a ordem"| gestao
         gestao -->|"protege vínculo e exclusão"| cadastro
@@ -216,7 +249,7 @@ flowchart TD
         gestao -->|"aplica transições de estado"| ordens
         gestao -->|"exige ordem ativa para criar, editar, enviar ou decidir"| orcamentos
         gestao -->|"formata o relatório"| csv
-        gestao -->|"conta estados e atrasos"| resumo
+        gestao -->|"conta estados, atrasos e carga por prioridade"| resumo
         csv -->|"devolve o CSV ao exemplo"| exemplo
     end
 
@@ -241,7 +274,8 @@ flowchart TD
 flowchart LR
     fonte["Lista explícita de fontes<br/>tools/package_source.py"] --> leitura["Leitura limitada<br/>2 MiB por arquivo"]
     leitura --> conferir["Identidade e metadados<br/>antes, depois e ao final"]
-    conferir -->|"sem alteração detectada"| zip["ZIP exclusivo<br/>determinístico"]
+    conferir -->|"sem alteração detectada"| staging["ZIP temporário privado<br/>CRC + fsync + reconferência"]
+    staging --> zip["Publicação exclusiva<br/>hardlink"]
     conferir -->|"alteração detectada"| erro["Recusa<br/>sem criar ZIP"]
     zip --> validar["tools/verify_source.py<br/>duas gerações + extração"]
     validar --> testes["Testes e exemplo<br/>.NET 8"]

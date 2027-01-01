@@ -3,6 +3,7 @@ import argparse
 import os
 import stat
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,16 +80,31 @@ def build(output: Path) -> None:
             raise ValueError(f"source changed during collection: {name}")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    # Exclusive creation also requests private permissions from the first
-    # open on POSIX, not a chmod after writing potentially readable bytes.
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(output, flags, 0o600), "wb") as target:
-        with ZipFile(target, mode="w", compression=ZIP_STORED) as archive:
-            for name, data, _ in contents:
-                entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-                entry.create_system = 3
-                entry.external_attr = 0o100644 << 16
-                archive.writestr(entry, data)
+    # Stage privately beside the destination. A complete validated ZIP is
+    # published by an exclusive hard link; an existing destination wins.
+    staged = None
+    try:
+        with NamedTemporaryFile(mode="w+b", prefix=".oficina-", suffix=".tmp",
+                                dir=output.parent, delete=False) as target:
+            staged = Path(target.name)
+            with ZipFile(target, mode="w", compression=ZIP_STORED) as archive:
+                for name, data, _ in contents:
+                    entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o100644 << 16
+                    archive.writestr(entry, data)
+            target.flush()
+            os.fsync(target.fileno())
+        with ZipFile(staged) as archive:
+            if archive.namelist() != sorted(FILES) or archive.testzip() is not None:
+                raise ValueError("invalid staged archive")
+        for name, _, before in contents:
+            if fingerprint(source_stat(ROOT / name, name)) != before:
+                raise ValueError(f"source changed during packaging: {name}")
+        os.link(staged, output)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
