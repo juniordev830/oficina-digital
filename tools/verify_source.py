@@ -1,4 +1,5 @@
 """Verify identical archives and run the test consumer from a clean extraction."""
+import argparse
 from csv import reader
 from hashlib import sha256
 import os
@@ -92,13 +93,64 @@ def verify_growing_source(root: Path) -> None:
         raise RuntimeError("refusal modified source or created an output")
 
 
-def main() -> None:
+def verify_interrupted_publication(root: Path) -> None:
+    """Do not expose incomplete archives or leave temporary output after failure."""
+    root.mkdir()
+    member = root / "README.md"
+    member.write_bytes(b"synthetic source")
+    output = root / "interrupted.zip"
+    original_write = ZipFile.writestr
+
+    def interrupted_write(archive, *args, **kwargs):
+        original_write(archive, *args, **kwargs)
+        if output.exists():
+            raise AssertionError("partial ZIP became visible")
+        raise OSError("synthetic write failure")
+
+    with patch("package_source.ROOT", root), patch("package_source.FILES", ("README.md",)), \
+            patch.object(ZipFile, "writestr", interrupted_write):
+        try:
+            build(output)
+        except OSError:
+            pass
+        else:
+            raise RuntimeError("interrupted write succeeded")
+    if sorted(p.name for p in root.iterdir()) != ["README.md"]:
+        raise RuntimeError("interrupted write left output files")
+
+
+def verify_changed_during_staging(root: Path) -> None:
+    root.mkdir()
+    member = root / "README.md"
+    member.write_bytes(b"synthetic source")
+    output = root / "staged.zip"
+    original_write = ZipFile.writestr
+
+    def change_after_write(archive, *args, **kwargs):
+        original_write(archive, *args, **kwargs)
+        member.write_bytes(b"changed synthetic source")
+
+    with patch("package_source.ROOT", root), patch("package_source.FILES", ("README.md",)), \
+            patch.object(ZipFile, "writestr", change_after_write):
+        try:
+            build(output)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("changed source during ZIP staging was accepted")
+    if sorted(p.name for p in root.iterdir()) != ["README.md"] or member.read_bytes() != b"changed synthetic source":
+        raise RuntimeError("refusal changed source or left output files")
+
+
+def main(package_only: bool = False) -> None:
     with TemporaryDirectory() as directory:
         root = Path(directory).resolve()
         verify_changed_source(root / "changing")
         verify_source_bounds(root / "bounds")
         verify_growing_source(root / "growing")
-        print("Source guards: collection changes, read changes and size limit verified")
+        verify_interrupted_publication(root / "interrupted")
+        verify_changed_during_staging(root / "staged-change")
+        print("Source guards: collection/read/staging changes, interrupted writes and size limit verified")
         first, second = root / "first.zip", root / "second.zip"
         # Make the permission regression independent of the caller's umask.
         previous_umask = os.umask(0o022) if os.name == "posix" else None
@@ -156,23 +208,28 @@ def main() -> None:
                     raise RuntimeError("hard-linked source accepted")
             if blocked.exists() or original.read_text(encoding="utf-8") != "synthetic fixture":
                 raise RuntimeError("source or output modified after hard-link rejection")
-        run(["dotnet", "run", "--project",
-             "tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj",
-             "--configuration", "Release"], cwd=extracted, check=True)
-        output = check_output(["dotnet", "run", "--project",
-                               "examples/PrimeiraOrdem/PrimeiraOrdem.csproj",
-                               "--configuration", "Release"],
-                              cwd=extracted, text=True)
-        records = list(reader(output.splitlines(), delimiter=";"))
-        if (len(records) != 2
-                or records[0] != ["id", "cliente", "equipamento", "status",
-                                  "prioridade", "tecnico", "aberta_em", "prazo"]
-                or len(records[1]) != 8
-                or records[1][:4] != ["1", "Cliente Exemplo",
-                                      "Marca Exemplo Modelo X", "Entregue"]):
-            raise RuntimeError("unexpected consumer CSV")
+        if not package_only:
+            run(["dotnet", "run", "--project",
+                 "tests/OficinaDigital.Tests/OficinaDigital.Tests.csproj",
+                 "--configuration", "Release"], cwd=extracted, check=True)
+            output = check_output(["dotnet", "run", "--project",
+                                   "examples/PrimeiraOrdem/PrimeiraOrdem.csproj",
+                                   "--configuration", "Release"],
+                                  cwd=extracted, text=True)
+            records = list(reader(output.splitlines(), delimiter=";"))
+            if (len(records) != 2
+                    or records[0] != ["id", "cliente", "equipamento", "status",
+                                      "prioridade", "tecnico", "aberta_em", "prazo"]
+                    or len(records[1]) != 8
+                    or records[1][:4] != ["1", "Cliente Exemplo",
+                                          "Marca Exemplo Modelo X", "Entregue"]):
+                raise RuntimeError("unexpected consumer CSV")
         print(f"Source ZIP: {len(content)} bytes SHA-256 {sha256(content).hexdigest()}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--package-only", action="store_true",
+                        help="validate archives only; does not run .NET tests")
+    args = parser.parse_args()
+    main(package_only=args.package_only)

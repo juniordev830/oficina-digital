@@ -331,6 +331,21 @@ Testar("cadastro e edição rejeitam emails com separador repetido ou espaços i
     Igual(1, cadastro.ListarClientes().Count);
 });
 
+Testar("email rejeita caracteres invisíveis sem alterar cadastro", () =>
+{
+    var cadastro = new CadastroOficina();
+    var original = cadastro.CadastrarCliente("Cliente fictício", "contato@example.test");
+    foreach (var email in new[] { "conta\u200Bto@example.test", "contato@exa\u202Emple.test",
+        "contato@ex\u2060ample.test", "contato@exa\U000E0001mple.test" })
+    {
+        Lanca<ArgumentException>(() => cadastro.CadastrarCliente("Outro fictício", email));
+        Lanca<ArgumentException>(() => cadastro.AtualizarCliente(original.Id, "Outro fictício", email));
+        Igual(original, cadastro.ObterCliente(original.Id));
+        Igual(1, cadastro.ListarClientes().Count);
+    }
+    Igual(2, cadastro.CadastrarCliente("Outro fictício", "outro@example.test").Id);
+});
+
 Testar("email duplicado não consome identificador", () =>
 {
     var s = new CadastroOficina();
@@ -1462,6 +1477,154 @@ Testar("busca de equipamentos rejeita filtro inválido mesmo com cliente selecio
         Lanca<ArgumentException>(() => cadastro.ListarEquipamentos(a.Id, invalido));
     }
     Igual(3, cadastro.ListarEquipamentos(busca: null).Count);
+});
+
+Testar("planejamento classifica carga por prioridade e janela inclusiva sem expor detalhes", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("Cliente Fictício Privado", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    var inicio = agora.AddDays(2);
+    var fim = inicio.AddDays(7);
+    OrdemServico Criar(PrioridadeOrdem p, DateTimeOffset? prazo) =>
+        g.Abrir(c.Id, e.Id, "Descrição privada", p, prazo, agora);
+    var atrasada = Criar(PrioridadeOrdem.Urgente, inicio.AddTicks(-1));
+    var hoje = Criar(PrioridadeOrdem.Urgente, inicio);
+    var limite = Criar(PrioridadeOrdem.Urgente, fim);
+    Criar(PrioridadeOrdem.Urgente, fim.AddTicks(1));
+    Criar(PrioridadeOrdem.Urgente, null);
+    var fechada = Criar(PrioridadeOrdem.Urgente, inicio);
+    g.Avancar(fechada.Id, StatusOrdem.Cancelada, agora);
+    g.AtribuirTecnico(atrasada.Id, "Técnico privado", agora);
+    g.Avancar(hoje.Id, StatusOrdem.EmExecucao, agora);
+    g.Avancar(limite.Id, StatusOrdem.EmExecucao, agora);
+    g.Avancar(limite.Id, StatusOrdem.Pronta, agora);
+    var antes = g.ObterRegistro(atrasada.Id);
+    var carga = g.PlanejarCarga(inicio, fim);
+    Igual(4, carga.Count);
+    Igual(PrioridadeOrdem.Urgente, carga[0].Prioridade);
+    Igual(new CargaPorPrioridade(PrioridadeOrdem.Urgente, 5, 1, 2, 1, 1, 4), carga[0]);
+    Igual(new CargaPorPrioridade(PrioridadeOrdem.Baixa, 0, 0, 0, 0, 0, 0), carga[3]);
+    SomenteLeitura(carga);
+    Igual(antes, g.ObterRegistro(atrasada.Id));
+    g.RemoverPrazo(atrasada.Id, agora);
+    Igual(1, carga[0].Atrasadas);
+    Igual(0, g.PlanejarCarga(inicio, fim)[0].Atrasadas);
+});
+
+Testar("planejamento rejeita intervalo invertido e conta instante equivalente", () =>
+{
+    var g = new GestaoOficina();
+    Lanca<ArgumentException>(() => g.PlanejarCarga(agora, agora.AddTicks(-1)));
+    var c = g.Cadastro.CadastrarCliente("Fictício", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    g.Abrir(c.Id, e.Id, "Serviço", PrioridadeOrdem.Alta, agora, agora);
+    var carga = g.PlanejarCarga(agora, agora.ToOffset(TimeSpan.FromHours(-3)));
+    Igual(new CargaPorPrioridade(PrioridadeOrdem.Alta, 1, 0, 1, 0, 0, 1), carga[1]);
+});
+
+Testar("planejamento vazio retorna quatro categorias zeradas", () =>
+{
+    var g = new GestaoOficina();
+    var carga = g.PlanejarCarga(agora, agora);
+    Igual(4, carga.Count);
+    Verdadeiro(carga.All(c => c.Total == 0 && c.Atrasadas == 0 && c.NaJanela == 0
+        && c.AposJanela == 0 && c.SemPrazo == 0 && c.SemTecnico == 0));
+});
+
+Testar("resumo de encerramentos usa instante do movimento e separa prazos da entrega", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("Cliente fictício", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    var inicio = agora.AddDays(1);
+    var fim = inicio.AddDays(1);
+    OrdemServico Entregar(DateTimeOffset? prazo, DateTimeOffset instante)
+    {
+        var o = g.Abrir(c.Id, e.Id, "Serviço fictício", prazo: prazo, agora: agora);
+        g.Avancar(o.Id, StatusOrdem.EmExecucao, agora);
+        g.Avancar(o.Id, StatusOrdem.Pronta, agora);
+        return g.Avancar(o.Id, StatusOrdem.Entregue, instante);
+    }
+    var pontual = Entregar(inicio, inicio.ToOffset(TimeSpan.FromHours(-3)));
+    Entregar(inicio, fim);
+    Entregar(null, fim);
+    Entregar(inicio, inicio.AddTicks(-1));
+    Entregar(fim, fim.AddTicks(1));
+    var cancelada = g.Abrir(c.Id, e.Id, "Cancelada", agora: agora);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada, fim);
+    g.Abrir(c.Id, e.Id, "Ainda aberta", agora: agora);
+    // Uma nota posterior não é um novo encerramento.
+    g.Anotar(pontual.Id, "Autor fictício", "Nota", fim.AddDays(2));
+    var antes = g.ObterRegistro(pontual.Id);
+    Igual(new EncerramentosOficina(4, 3, 1, 1, 1, 1), g.ResumoEncerramentos(inicio, fim));
+    Igual(antes, g.ObterRegistro(pontual.Id));
+});
+
+Testar("resumo de encerramentos vazio e intervalo de um instante", () =>
+{
+    var g = new GestaoOficina();
+    Igual(new EncerramentosOficina(0, 0, 0, 0, 0, 0), g.ResumoEncerramentos(agora, agora));
+    Lanca<ArgumentException>(() => g.ResumoEncerramentos(agora, agora.AddTicks(-1)));
+    var c = g.Cadastro.CadastrarCliente("Cliente fictício", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    var o = g.Abrir(c.Id, e.Id, "Serviço fictício", agora: agora);
+    g.Avancar(o.Id, StatusOrdem.Cancelada, agora);
+    Igual(new EncerramentosOficina(1, 0, 1, 0, 0, 0),
+        g.ResumoEncerramentos(agora, agora.ToOffset(TimeSpan.FromHours(2))));
+});
+
+Testar("tempo de entrega considera abertura e entrega efetiva, sem contar cancelamentos", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("Cliente fictício", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    var inicio = agora.AddDays(1);
+    var fim = inicio.AddDays(1);
+    OrdemServico Entregar(DateTimeOffset aberta, DateTimeOffset entregue)
+    {
+        var o = g.Abrir(c.Id, e.Id, "Serviço fictício", agora: aberta);
+        g.Avancar(o.Id, StatusOrdem.EmExecucao, aberta);
+        g.Avancar(o.Id, StatusOrdem.Pronta, aberta);
+        return g.Avancar(o.Id, StatusOrdem.Entregue, entregue);
+    }
+    var o = Entregar(inicio.AddTicks(-3), inicio.ToOffset(TimeSpan.FromHours(-3)));
+    Entregar(fim.AddTicks(-4), fim);
+    Entregar(inicio.AddTicks(-2), inicio.AddTicks(-1));
+    Entregar(fim, fim.AddTicks(1));
+    var cancelada = g.Abrir(c.Id, e.Id, "Cancelada", agora: inicio);
+    g.Avancar(cancelada.Id, StatusOrdem.Cancelada, inicio);
+    g.Abrir(c.Id, e.Id, "Pendente", agora: inicio);
+    g.Anotar(o.Id, "Autor fictício", "Nota posterior", fim.AddDays(1));
+    var antes = g.ObterRegistro(o.Id);
+    Igual(new TempoEntregaOficina(2, TimeSpan.FromTicks(3), TimeSpan.FromTicks(4), TimeSpan.FromTicks(3)),
+        g.ResumoTempoEntrega(inicio, fim));
+    Igual(antes, g.ObterRegistro(o.Id));
+});
+
+Testar("tempo de entrega vazio não inventa duração e rejeita janela invertida", () =>
+{
+    var g = new GestaoOficina();
+    Igual(new TempoEntregaOficina(0, null, null, null), g.ResumoTempoEntrega(agora, agora));
+    Lanca<ArgumentException>(() => g.ResumoTempoEntrega(agora, agora.AddTicks(-1)));
+});
+
+Testar("tempo de entrega calcula média sem overflow de soma em ticks", () =>
+{
+    var g = new GestaoOficina();
+    var c = g.Cadastro.CadastrarCliente("Cliente fictício", "cliente@example.test");
+    var e = g.Cadastro.CadastrarEquipamento(c.Id, "PC", "Marca", "Modelo");
+    var inicio = DateTimeOffset.MinValue;
+    var fim = DateTimeOffset.MaxValue;
+    for (int i = 0; i < 4; i++)
+    {
+        var o = g.Abrir(c.Id, e.Id, "Serviço fictício", agora: inicio);
+        g.Avancar(o.Id, StatusOrdem.EmExecucao, inicio);
+        g.Avancar(o.Id, StatusOrdem.Pronta, inicio);
+        g.Avancar(o.Id, StatusOrdem.Entregue, fim);
+    }
+    var duracao = fim - inicio;
+    Igual(new TempoEntregaOficina(4, duracao, duracao, duracao), g.ResumoTempoEntrega(fim, fim));
 });
 
 Console.WriteLine($"Oficina Digital: {executados} testes aprovados, {falhas.Count} falhas.");

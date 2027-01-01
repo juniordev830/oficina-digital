@@ -2,6 +2,15 @@
 
 ## Próxima revisão
 
+- Relatório agregado do tempo decorrido de entregas, com janela inclusiva, média em ticks e ausência de detalhes individuais.
+
+- Resumo de encerramentos por período, com entregas no prazo, atrasadas e sem prazo, e cancelamentos separados.
+
+- Distribuição local: ZIP temporário validado, publicação exclusiva por hardlink e recusa de alterações durante montagem.
+
+- Planejamento operacional agregado por prioridade, com prazos antes, dentro ou após
+  a janela inclusiva e contagem independente de falta de prazo ou técnico.
+
 - Busca de ordens por equipamento rejeita termos sem conteúdo visível ou
   UTF-16 malformado, mantendo a pesquisa parcial e as ordens encerradas.
 

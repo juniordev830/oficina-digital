@@ -34,7 +34,11 @@ sobrescrito, que novos ZIPs POSIX não permitem acesso a grupo/outros e que
 um arquivo fonte com link físico é rejeitado sem modificar a origem.
 Fixtures determinísticas verificam leitura de exatamente 2 MiB, recusa
 de arquivo acima do limite, crescimento depois da inspeção inicial e uma
-alteração de mesmo tamanho em membro anterior durante a coleta.
+alteração de mesmo tamanho em membro anterior durante a coleta e uma falha
+sintética de escrita do ZIP. O temporário privado não fica visível no destino
+como pacote completo até a validação CRC e a publicação exclusiva por hardlink.
+O modo `--package-only` verifica o ZIP sem executar testes .NET; o modo
+completo continua obrigatório na CI.
 Em cada recusa, as fontes modificadas externamente permanecem intactas e
 nenhum ZIP novo é criado. A comparação de identidade/metadados detecta
 mudanças observáveis, não garante uma captura atômica; não edite o checkout
@@ -75,3 +79,9 @@ A exportação de 5.000 ordens produziu 393.958 bytes UTF-8. A observação não
 inclui persistência, rede, usuários concorrentes ou hardware real de oficina.
 O cadastro e a busca de referências ainda percorrem coleções em memória;
 o agregado usa um lock por instância e não garante escala de produção.
+
+### Resumo de encerramentos
+
+Os testes do consumidor e da suíte de domínio verificam `ResumoEncerramentos(inicio, fim)`: limites inclusivos, fusos equivalentes, cancelamentos separados, entregas com e sem prazo, nota posterior ao encerramento, intervalo inválido e preservação do histórico.
+
+O relatório `ResumoTempoEntrega(inicio, fim)` verifica abertura até entrega efetiva, exclusão de cancelamentos, limites inclusivos, fusos equivalentes, notas posteriores, média em ticks sem overflow da soma e ausência de dados individuais. Sem entregas retorna durações nulas. O consumidor extraído também exercita a API.
